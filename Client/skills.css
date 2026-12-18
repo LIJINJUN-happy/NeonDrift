@@ -1,0 +1,220 @@
+#panel .ability {
+  margin-top: 10px;
+  padding: 9px 12px;
+  border-left: 2px solid var(--tone);
+  background: #09172de6;
+  font:
+    13px/1.75 'Microsoft YaHei',
+    sans-serif;
+  color: #e9f1ff;
+}
+.ability div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--tone);
+  font-size: 15px;
+}
+.ability span {
+  margin-left: auto;
+  font-size: 12px;
+  color: #c5d2ec;
+}
+.ability svg {
+  width: 18px;
+  height: 18px;
+}
+.ability b {
+  color: var(--tone);
+}
+#skill {
+  --tone: #6dfaff;
+  --progress: 360deg;
+  position: absolute;
+  pointer-events: auto;
+  touch-action: none;
+  bottom: calc(var(--vert) + 18px);
+  left: 50%;
+  transform: translateX(-50%);
+  margin: 0;
+  padding: 3px;
+  width: 62px;
+  height: 62px;
+  border-radius: 50%;
+  background: conic-gradient(var(--tone) var(--progress), #35415f 0);
+  color: var(--tone);
+  isolation: isolate;
+}
+#skill > * {
+  pointer-events: none;
+}
+#skill i {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  width: 100%;
+  height: 100%;
+  background: #080e27;
+}
+#skill svg {
+  width: 56%;
+  height: 56%;
+  filter: drop-shadow(0 0 5px currentColor);
+}
+#skill.ready {
+  box-shadow: 0 0 18px color-mix(in srgb, var(--tone) 40%, transparent);
+}
+#skill.locked svg {
+  opacity: 0.2;
+}
+#skill strong,
+#skill em,
+#skill label {
+  position: absolute;
+  color: white;
+  white-space: nowrap;
+  text-shadow: 0 1px 4px #040921;
+}
+#skill strong {
+  font: 700 25px raj;
+}
+#skill:not(.locked) strong {
+  top: -10px;
+  left: -7px;
+  font-size: 17px;
+}
+#skill em {
+  right: -10px;
+  top: -6px;
+  background: #0a112b;
+  border: 1px solid var(--tone);
+  padding: 0 5px;
+  border-radius: 8px;
+  font: 700 16px raj;
+}
+#skill em:empty {
+  display: none;
+}
+#skill label {
+  top: 105%;
+  font: 600 12px sans-serif;
+}
+#skill label:before {
+  content: 'SHIFT  ·  ';
+  font: 700 14px raj;
+  color: var(--tone);
+}
+#skill.fired i {
+  animation: skill-pop 0.43s ease-out;
+}
+@keyframes skill-pop {
+  from {
+    box-shadow: 0 0 0 2px currentColor;
+  }
+  to {
+    box-shadow: 0 0 0 23px transparent;
+  }
+}
+#abilityStatus {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--vert) + 89px);
+  transform: translateX(-50%);
+  font: bold 15px sans-serif;
+  text-shadow: 0 1px 6px #040520;
+  white-space: nowrap;
+}
+#effect.perfect {
+  color: #ffe79e;
+  font:
+    700 clamp(18px, 2vw, 30px) raj,
+    sans-serif;
+  text-shadow:
+    0 0 13px #fb8a30,
+    0 2px 6px black;
+}
+@media (pointer: coarse) {
+  #skill {
+    left: calc(50% + 45px);
+  }
+  #skill label:before {
+    content: '';
+  }
+  #boost {
+    left: calc(50% - 36px);
+    bottom: calc(var(--vert) + 21px);
+  }
+}
+@media (max-height: 750px) {
+  .choosing #panel header {
+    display: none;
+  }
+  .choosing #panel .kit {
+    display: none;
+  }
+}
+@media (max-height: 500px) {
+  .choosing #panel small {
+    display: none;
+  }
+  .choosing #panel h2 {
+    margin: 0 0 4px;
+  }
+  .choosing #panel .ability {
+    padding: 4px 8px;
+    margin-top: 5px;
+    font-size: 11px;
+    line-height: 1.5;
+  }
+  .ability div {
+    font-size: 13px;
+  }
+  #skill {
+    width: 48px;
+    height: 48px;
+  }
+  #abilityStatus {
+    bottom: calc(var(--vert) + 70px);
+    font-size: 12px;
+  }
+  #boost {
+    height: 46px;
+    width: 46px;
+    bottom: calc(var(--vert) + 19px);
+  }
+  #panel .roster button {
+    padding: 5px 9px;
+  }
+}
+@media (max-width: 500px) {
+  #skill {
+    bottom: 105px;
+  }
+  #abilityStatus {
+    bottom: 170px;
+  }
+  #effect {
+    top: 24%;
+  }
+}
+
+@media (max-height: 500px) {
+  .ability span {
+    font-size: 10px;
+  }
+}
+@media (max-height: 375px) and (orientation: landscape) {
+  .choosing #panel h2 {
+    display: none;
+  }
+  #panel .roster button {
+    padding: 4px 8px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  #skill.ready { animation: charged .46s ease-out }
+  @keyframes charged {
+    from { filter: brightness(2.4); box-shadow: 0 0 28px var(--tone) }
+    to { filter: brightness(1) }
+  }
+}

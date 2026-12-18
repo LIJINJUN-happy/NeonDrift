@@ -1,0 +1,46 @@
+{
+  "BoostSpeed": [123, 127, 121.5, 132.5, 124.5],
+  "Ember": {
+    "Cooldown": 18,
+    "Duration": 2,
+    "Speed": 134,
+    "SustainAfter": 1.5,
+    "Bonus": 0.08,
+    "BonusSeconds": 1.2
+  },
+  "Kestrel": {
+    "Cooldown": 10,
+    "Duration": 0.2,
+    "Charges": 2,
+    "Forward": 35,
+    "Side": 5,
+    "Agility": 0.15,
+    "InertiaCut": 0.2
+  },
+  "Pulse": {
+    "Cooldown": 20,
+    "Duration": 5,
+    "Energy": 1,
+    "Saving": 0.4,
+    "Every": 3,
+    "Reward": 0.5
+  },
+  "Bastion": {
+    "Cooldown": 18,
+    "Duration": 0.3,
+    "Forward": 25,
+    "Radius": 40,
+    "Slow": 0.15,
+    "SlowSeconds": 1.2,
+    "Resistance": 0.5
+  },
+  "Nova": { "Cooldown": 22, "Duration": 1.5, "Forward": 65, "Wake": 0.8 },
+  "Gates": {
+    "PerfectRadiusRatio": 0.32,
+    "MissSlow": 0.4,
+    "MissSeconds": 0.8,
+    "Wake": 0.5,
+    "Wide": { "Energy": 0.5, "Perfect": 0.75, "Refund": 0.3 },
+    "Small": { "Energy": 1.5, "Perfect": 1.75, "Refund": 0.8 }
+  }
+}

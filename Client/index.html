@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#04051c">
+<link rel="icon" href="data:,"><title>霓虹夜航 · NEON DRIFT</title>
+<style>
+@font-face{font-family:orbit;src:url(./vendor/orbit.woff2) format('woff2');font-weight:900}
+@font-face{font-family:raj;src:url(./vendor/raj.woff2) format('woff2');font-weight:700}
+:root{color-scheme:dark;--aqua:#6dfaff;--pink:#ff2b6c;--edge:clamp(22px,3.15vw,72px);--vert:clamp(22px,4.4vh,60px)}
+*{box-sizing:border-box;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+body{background:#06071a;color:#fff;font-family:raj,'Microsoft YaHei',sans-serif;position:fixed;inset:0;overflow:hidden;margin:0;touch-action:none;cursor:crosshair}
+#sky,canvas,.vignette,#hud{position:absolute;inset:0;pointer-events:none}
+#sky{height:100%;width:100%;object-fit:cover;object-position:center;transform:scale(1.07);will-change:transform}
+canvas{width:100%;height:100%;display:block}
+.vignette{background:linear-gradient(0deg,rgba(2,3,17,.79),rgba(1,1,16,.33) 12%,transparent 28%,transparent 80%,rgba(4,4,18,.41)),radial-gradient(ellipse 69% 75% at 50% 47%,transparent 58%,rgba(2,1,18,.4) 100%)}
+#hud{font-size:clamp(12px,.92vw,17px);text-shadow:0 2px 9px #04071b}
+.brand,.status,.dial,.help,.compass,.rite{position:absolute}
+.brand{top:var(--vert);left:var(--edge);display:flex;gap:.92em;align-items:center}
+.logo{width:3.45em;height:3.08em;filter:drop-shadow(0 0 9px #07dbff52)}
+h1{margin:0 0 .27em 0;font:900 italic 1.62em/1 orbit,Arial,sans-serif;letter-spacing:-.048em;white-space:nowrap;transform:skewX(-10deg);font-style:normal}
+h1 b{color:var(--pink);font:inherit;text-shadow:0 0 18px #ff1f6252}
+.subtitle{display:flex;gap:1.12em;align-items:center;color:#ccd6f1;font-size:.87em;line-height:1;letter-spacing:.32em;font-weight:700}
+.subtitle em{font:700 1.07em raj;letter-spacing:.17em;color:var(--aqua)}
+.subtitle em:before{content:"";display:inline-block;width:1.42em;height:1px;background:#86cde4;vertical-align:middle;margin-right:.8em}
+.status{top:var(--vert);right:var(--edge);display:flex;align-items:center;height:3.2em;gap:1.48em}
+.online{letter-spacing:.16em;display:flex;gap:.8em;text-align:right;align-items:center}
+.online .txt{font-weight:600;font-size:.96em}
+.bars{display:flex;gap:3px;height:1em;align-items:end;filter:drop-shadow(0 0 5px #00eaff8a)}
+.bars b{background:var(--aqua);width:3px;height:100%}
+.bars b:first-child{height:32%}.bars b:nth-child(2){height:54%}.bars b:nth-child(3){height:79%}
+.status i{width:1px;height:1.57em;background:#939dba60}
+button[hidden]{display:none}button{cursor:pointer;pointer-events:auto;color:white;display:grid;place-items:center;font:inherit;border:none;border-radius:5px;background:none;padding:.7em;transition:background .2s,color .2s;margin-right:-.7em}
+button svg{width:1.57em;height:1.57em}
+button:hover{background:#56f9ff20;color:var(--aqua)}button:focus-visible{outline:1px solid var(--aqua)}
+.compass{width:min(28vw,436px);top:var(--vert);left:50%;transform:translateX(-50%);height:4em;text-align:center;mask-image:linear-gradient(90deg,transparent,black 21%,black 79%,transparent)}
+.ribbon{display:flex;justify-content:center;align-items:start;gap:0;position:relative;left:-25%;width:150%;font:700 .94em raj;letter-spacing:.1em;color:#c0d4f4}
+.ribbon span{flex:1;position:relative}
+.ribbon span:nth-child(4){color:white}
+.ribbon span:after{content:"";width:1px;height:.69em;background:#c6e0f2;display:block;margin:.39em auto}
+.ribbon span:before{content:"";position:absolute;width:100%;left:50%;bottom:0;height:.32em;background:repeating-linear-gradient(90deg,#c7e2ff9e 0 1px,transparent 1px 20%)}
+.compass i{display:block;margin:.25em auto 0;width:0;height:0;border-left:.35em solid transparent;border-right:.35em solid transparent;border-bottom:.49em solid var(--aqua);filter:drop-shadow(0 0 6px #03e1ff)}
+.dial{left:var(--edge);bottom:var(--vert);font-weight:700;display:flex;flex-direction:column;gap:.5em}
+.cap{font-size:.96em;letter-spacing:.2em;color:#bbe5ff;display:flex;align-items:center;gap:.62em}
+.cap svg{height:1.18em;width:1.51em;color:var(--aqua)}
+.read{display:flex;align-items:baseline;gap:.68em}
+.read strong{font:900 2.72em/.97 orbit,Arial;transform:skewX(-10deg);letter-spacing:-.035em}
+.read span{color:var(--aqua);letter-spacing:.1em;font-size:1.18em}
+.tape{height:.52em;width:13.1em;background:#60688661;margin:.24em 0 0 .18em;transform:skewX(-24deg);mask-image:repeating-linear-gradient(90deg,#000 0 3.13%,transparent 3.13% 4.35%)}
+.tape b{height:100%;display:block;background:linear-gradient(90deg,#338dff,var(--aqua));width:71%}
+.rite{right:var(--edge);bottom:var(--vert);align-items:end;left:auto}
+.rite .cap{flex-direction:row-reverse;color:#e2e7ff}
+.rite .cap svg,.rite .read span{color:#ff6895}
+.rite .tape{transform:skewX(-24deg) scaleX(-1)}
+.rite .tape b{background:linear-gradient(90deg,#9a4fff,#ff2561)}
+.help{bottom:calc(var(--vert) + .38em);left:50%;transform:translateX(-50%);display:flex;justify-content:center;gap:1em;align-items:center;white-space:nowrap;font-size:1.02em;color:#cccee5;transition:opacity .6s}
+.keyset{display:flex;gap:.29em}
+kbd{font:700 1.06em/1 raj;display:grid;place-items:center;color:#f3f8ff;width:1.85em;height:1.86em;border:1px solid #bac7fb85;border-bottom-width:2px;border-radius:4px;background:#10142d9c}
+.help span{font-weight:500;letter-spacing:.06em;font-size:.92em}
+.help i{background:#9eafce9c;height:1em;width:1px}
+.drag{display:flex;align-items:center;gap:.43em}
+.drag svg{width:1.32em;height:1.67em}
+.mobile{display:none}
+#err{position:absolute;inset:40% 15% auto;text-align:center;background:#0a0e23df;padding:24px;line-height:1.6}
+@media(max-aspect-ratio:1/1){
+  #sky{object-fit:cover}.compass{display:none}.dial{font-size:10px}.tape{width:10em}.read strong{font-size:2.25em}.help{bottom:calc(var(--vert) + 6.6em)}.keyset,.help i,.help>span,.help .drag{display:none}.mobile{display:block!important}.brand{font-size:10px}.online .txt{display:none}.status{gap:1em}
+}
+@media(pointer:coarse){.help>span,.help .drag,.keyset,.help i{display:none}.mobile{display:block!important}}
+@media(max-height:550px){:root{--vert:15px}.brand,.dial{font-size:10px}.help{font-size:11px}.compass{display:none}}
+@media(max-width:800px){.compass{display:none}.help>i,.help .drag{display:none}}
+
+kbd.long{width:4.28em;letter-spacing:.11em}
+.active .bars b{background:#ffbd42}
+.active #power{background:linear-gradient(90deg,#36eeff 30%,#fff45e 66%,#ff6334)}
+.active #mode,.active #speed{color:#ffda66;text-shadow:0 0 18px #ff78177d}
+#boost{display:none;position:absolute;bottom:calc(var(--vert) + .52em);left:50%;margin:0;transform:translateX(-50%);align-content:center;width:50px;height:50px;border:1px solid #5cffff99;border-radius:50%;font:700 32px raj;line-height:1;color:var(--aqua);padding:0;background:#0411297a;touch-action:none}
+.active #boost{background:#feb338;color:#1b0b37}
+@media(pointer:coarse){#boost{display:grid}}
+@media(max-width:970px) and (min-aspect-ratio:1/1){.help{font-size:10px;gap:.62em}.dial{font-size:10px}.help .drag:last-of-type{display:none}.help i:last-of-type{display:none}}
+</style><link rel="stylesheet" href="./race.css"><link rel="stylesheet" href="./skills.css"><link rel="stylesheet" href="./tracks.css"></head>
+<body>
+<img id="sky" alt="" draggable="false" src="./horizon.webp">
+<canvas id="game" aria-label="霓虹夜航，使用 WASD、方向键或拖动控制飞行员，按住空格加速，右键拖动环视"></canvas>
+<div class="vignette"></div>
+<div id="hud">
+ <div class="brand">
+  <svg class="logo" viewBox="0 0 64 53"><path fill="#53f9ff" d="M0 3h15l19 31 16-25H40L36 3h28L34 52z"/><path fill="#f3fbff" d="M20 3h10l10 15-5 8z"/><path fill="#ff275f" d="M1 15h10l17 29H17z"/></svg>
+  <div><h1>NEON <b>DRIFT</b></h1><div class="subtitle">霓虹夜航<em>JP-08</em></div></div>
+ </div>
+ <div class="compass"><div class="ribbon" id="ribbon"><span>315</span><span>330</span><span>345</span><span>N</span><span>015</span><span>030</span><span>045</span></div><i></i></div>
+ <div class="status"><div class="online"><span class="bars"><b></b><b></b><b></b><b></b></span><span id="mode" class="txt">自由巡航</span></div><i></i>
+ <button id="full" title="全屏" aria-label="全屏"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3 9V3H9M15 3H21V9M21 15V21H15M9 21H3V15"/></svg></button></div>
+ <div class="dial"><div class="cap"><svg viewBox="0 0 22 16"><path fill="currentColor" d="M0 1h6l5 7-5 7H0l5-7zm10 0h6l5 7-5 7h-6l5-7z"/></svg>VELOCITY</div><div class="read"><strong id="speed">324</strong><span>KM/H</span></div><div class="tape"><b id="power"></b></div></div>
+ <div class="dial rite"><div class="cap"><svg viewBox="0 0 22 16"><path fill="none" stroke="currentColor" stroke-width="2" d="m1 10 6-6 5 5m-4 5 10-10 3 3M1 14h20"/></svg>ALTITUDE</div><div class="read"><strong id="height">1280</strong><span>M</span></div><div class="tape"><b id="level"></b></div></div>
+ <div class="help" id="guide"><div class="keyset"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></div><span>或方向键移动</span><i></i><div class="drag"><kbd class="long">SPACE</kbd><span>按住加速</span></div><i></i><div class="drag"><svg viewBox="0 0 20 25" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="2" width="14" height="21" rx="7"/><path fill="#6dfaff" stroke="none" d="M11 3Q16 4 16 10H11Z"/><path d="M10 3v7M3 10h14"/></svg><span>右键拖动环视</span></div><span class="mobile">滑动移动 · 双指环视</span></div>
+ <button id="boost" aria-label="按住喷射加速">»</button>
+</div>
+<div id="err" hidden>请使用支持 WebGL 2 的浏览器，并开启硬件加速后重新打开。</div>
+<section id="menu"><main id="panel"><header></header><div id="screen">连接航站中…</div></main></section>
+<section id="raceHud">
+<div id="rank"></div><div id="cells"><i><b></b></i><i><b></b></i><i><b></b></i></div><div id="target"></div><div id="count"></div><div id="effect"></div>
+<div id="abilityStatus"></div><button id="skill" type="button"><i></i><strong></strong><em></em><label></label></button><button id="exit">退出</button></section>
+<div id="toast" hidden></div>
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js","three/addons/utils/BufferGeometryUtils.js":"./vendor/BufferGeometryUtils.js","three/addons/geometries/RoundedBoxGeometry.js":"./vendor/RoundedBoxGeometry.js"}}</script>
+<script src="./vendor/protobuf.min.js"></script>
+<script type="module" src="./flight.js"></script></body></html>
+
+
+

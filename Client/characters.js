@@ -1,0 +1,42 @@
+export const characters = [
+  {
+    name: '流火',
+    move: '焰轮突进',
+    code: 'EMBER',
+    color: '#ffb332',
+    detail: '赤红围巾 · 双涡轮飞行服',
+    paint: [0xffa20d, 0x4d5266, 0x30f4ff, 0xf30732],
+  },
+  {
+    name: '霜隼',
+    move: '冰翼破空',
+    code: 'KESTREL',
+    color: '#77efff',
+    detail: '冰蓝面甲 · 后掠式分层机翼',
+    paint: [0xe0f4ff, 0x1754ac, 0x47fcff, 0x238bff],
+  },
+  {
+    name: '绯兔',
+    move: '跃空翻转',
+    code: 'PULSE',
+    color: '#ff75b9',
+    detail: '双耳天线 · 樱粉脉冲推进器',
+    paint: [0xff428e, 0xf3d9ff, 0xffa3ec, 0xaf26ed],
+  },
+  {
+    name: '玄甲',
+    move: '震荡重拳',
+    code: 'BASTION',
+    color: '#acff51',
+    detail: '重型肩铠 · 外置反应罐',
+    paint: [0x475340, 0x202731, 0x9fff28, 0xb7ed25],
+  },
+  {
+    name: '星冕',
+    move: '星轨升华',
+    code: 'NOVA',
+    color: '#c698ff',
+    detail: '悬浮光冠 · 紫金轨道环',
+    paint: [0x8b49e8, 0x372559, 0xffcf56, 0xbd78ff],
+  },
+]

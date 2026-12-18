@@ -1,0 +1,74 @@
+.trackPicker,
+.trackLabel {
+  margin: 10px 0;
+}
+.trackLabel,
+.trackDetail {
+  color: var(--track);
+  font:
+    700 14px raj,
+    sans-serif;
+  letter-spacing: 0.05em;
+}
+.trackDetail {
+  margin-top: 9px;
+  font-size: 12px;
+}
+.trackOptions {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 4px;
+}
+#panel .trackOptions button {
+  background: #081127e6;
+  padding: 9px 0;
+  min-width: 0;
+  gap: 5px;
+  font-size: 12px;
+  letter-spacing: 0;
+  border: 1px solid #586e9780;
+  border-bottom: 2px solid var(--track);
+}
+#panel .trackOptions button[aria-pressed='true'],
+#panel .trackOptions button:hover {
+  background: color-mix(in srgb, var(--track) 20%, #06091e);
+  border-color: var(--track);
+  color: var(--track);
+}
+.trackOptions span {
+  font: 700 17px raj;
+  color: var(--track);
+}
+#rank .circuit {
+  font: 600 12px sans-serif;
+  letter-spacing: 0.08em;
+  margin-top: 4px;
+}
+@media (max-height: 465px) {
+  #panel:has(.trackLabel, .trackPicker) header {
+    display: none;
+  }
+  #panel:has(.trackPicker) p {
+    margin-top: 4px;
+  }
+  #panel .trackOptions button {
+    font-size: 11px;
+    padding: 5px 0;
+    gap: 2px;
+  }
+  .trackPicker,
+  .trackLabel {
+    margin: 6px 0;
+  }
+  .trackDetail {
+    margin-top: 5px;
+  }
+}
+@media (max-height: 365px) {
+  #panel:has(.trackPicker) small {
+    display: none;
+  }
+  .trackOptions span {
+    display: none;
+  }
+}

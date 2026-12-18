@@ -1,0 +1,64 @@
+syntax = "proto3";
+package neon;
+option go_package = "mixture/proto/mutual_pb/pb";
+message C2SRace {
+  string op = 1;
+  string name = 2;
+  string token = 3;
+  string room = 4;
+  float x = 5;
+  float y = 6;
+  bool fire = 7;
+  uint32 seq = 8;
+  uint32 character = 9;
+  uint32 track = 10;
+}
+message Rider {
+  string id = 1;
+  string name = 2;
+  bool bot = 3;
+  bool ready = 4;
+  bool online = 5;
+  float x = 6;
+  float y = 7;
+  float distance = 8;
+  float speed = 9;
+  float energy = 10;
+  bool boost = 11;
+  uint32 finish = 12;
+  uint32 slot = 13;
+  uint32 seq = 14;
+  string effect = 15;
+  float dx = 16;
+  float dy = 17;
+  float thrust = 18; // Normalized engine output, including spool-down.
+  uint32 character = 19;
+  uint32 charges = 20;
+  uint32 cooldownMs = 21;
+  uint32 activeMs = 22;
+  uint32 combo = 23;
+  uint32 casts = 24;
+  uint32 shockMs = 25;
+  bool passive = 26;
+  uint32 perfectCount = 27;
+  uint32 track = 28; // history
+}
+message Wake { float x = 1; float y = 2; float distance = 3; string owner = 4; }
+message S2CRace {
+  string phase = 1;
+  string id = 2;
+  string token = 3;
+  string room = 4;
+  string host = 5;
+  uint32 ms = 6;
+  repeated Rider riders = 7;
+  repeated Wake wakes = 8;
+  string error = 9;
+  string mode = 10;
+  repeated Rider records = 11;
+  bool persistent = 12;
+  uint32 character = 13;
+  uint32 track = 14;
+}
+
+

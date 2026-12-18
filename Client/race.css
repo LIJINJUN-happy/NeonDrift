@@ -1,0 +1,472 @@
+body:not(.flying) #hud,
+.flying #menu,
+.flying .brand,
+.flying .compass,
+.flying #guide,
+body:not(.flying) #raceHud,
+[hidden] {
+  display: none !important;
+}
+#menu {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  padding: 5vw;
+  background: linear-gradient(
+    90deg,
+    #05071afc 0%,
+    #080b24de 23%,
+    #0b082331 61%,
+    transparent
+  );
+  cursor: default;
+}
+#panel {
+  width: min(358px, 90vw);
+  max-height: 94dvh;
+  overflow: auto;
+  touch-action: pan-y;
+  scrollbar-width: thin;
+  scrollbar-color: #39dce555 transparent;
+}
+#panel header {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  margin: 0 0 32px;
+  font-size: 23px;
+}
+#panel h1 {
+  font-size: 1.36em;
+}
+#panel .logo {
+  width: 2.5em;
+  height: auto;
+}
+#panel .subtitle {
+  font-size: 12px;
+}
+#panel h2 {
+  font-weight: 700;
+  font-size: 23px;
+  margin: 8px 0 18px;
+  letter-spacing: 0.08em;
+}
+#panel small,
+#panel label {
+  display: block;
+  font:
+    700 14px raj,
+    sans-serif;
+  letter-spacing: 0.15em;
+  color: #71f9ff;
+}
+#panel button,
+#panel input,
+#exit {
+  margin: 0;
+  border: 1px solid #88ccef59;
+  border-radius: 3px;
+  font:
+    600 15px 'Microsoft YaHei',
+    sans-serif;
+  background: #132343a8;
+  padding: 13px 12px;
+  letter-spacing: 0.07em;
+}
+#panel input {
+  display: block;
+  width: 100%;
+  margin: 10px 0 14px;
+  background: #090d24d4;
+  user-select: text;
+  -webkit-user-select: text;
+  outline-color: var(--aqua);
+  font-size: 16px;
+}
+#panel button:hover,
+#exit:hover {
+  background: #26567c;
+}
+#panel .primary {
+  color: #050d20;
+  background: var(--aqua);
+  border: 0;
+  font-weight: 800;
+  clip-path: polygon(0 0, 100% 0, 100% 74%, 96% 100%, 0 100%);
+}
+#panel .primary:hover {
+  background: white;
+}
+.actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 9px;
+  margin-top: 12px;
+}
+.actions .primary,
+.actions button:only-child {
+  grid-column: 1/-1;
+}
+#panel p {
+  font:
+    13px/1.75 'Microsoft YaHei',
+    sans-serif;
+  color: #c5d2ec;
+  margin: 16px 0 0;
+}
+#panel .row {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  font-size: 16px;
+  border-bottom: 1px solid #7485bb40;
+  padding: 10px 6px;
+}
+.row span {
+  flex: 1;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.row strong {
+  color: var(--aqua);
+}
+.row.mine {
+  background: #13effc15;
+}
+#panel .row i {
+  width: 7px;
+  height: 14px;
+  transform: skewX(-15deg);
+}
+#toast,
+#count,
+#effect {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  pointer-events: none;
+  text-align: center;
+  text-shadow: 0 2px 12px #020411;
+  white-space: nowrap;
+}
+#toast {
+  bottom: 4%;
+  background: #090e28ee;
+  border-left: 3px solid #ff467d;
+  padding: 10px 20px;
+  z-index: 6;
+}
+#count {
+  top: 27%;
+  font:
+    900 clamp(34px, 7vw, 96px) orbit,
+    sans-serif;
+  color: var(--aqua);
+}
+#effect {
+  top: 20%;
+  font-size: 20px;
+  color: #fff;
+}
+#raceHud {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  text-shadow: 0 2px 6px #020314;
+}
+#rank {
+  position: absolute;
+  top: var(--vert);
+  left: var(--edge);
+  font:
+    700 clamp(16px, 2vw, 29px) raj,
+    sans-serif;
+}
+#rank b {
+  color: var(--aqua);
+}
+#rank small {
+  display: block;
+  font-size: 15px;
+  letter-spacing: 0.07em;
+}
+#cells {
+  position: absolute;
+  top: var(--vert);
+  left: 50%;
+  transform: translateX(-50%) skewX(-18deg);
+  display: flex;
+  gap: 6px;
+}
+#cells i {
+  background: #03142c99;
+  width: clamp(32px, 5vw, 84px);
+  height: 13px;
+  border: 1px solid #77ddea80;
+}
+#cells b {
+  display: block;
+  height: 100%;
+  background: var(--aqua);
+  box-shadow: 0 0 12px #51edff88;
+}
+#exit {
+  position: absolute;
+  right: var(--edge);
+  top: calc(var(--vert) + 40px);
+  padding: 6px 10px;
+  font-size: 12px;
+}
+@media (max-height: 550px) {
+  #menu {
+    padding: 3vw;
+    background: linear-gradient(
+      90deg,
+      #05071afc,
+      #070c25d1 35%,
+      transparent 78%
+    );
+  }
+  #panel {
+    width: min(320px, 56vw);
+  }
+  #panel header {
+    font-size: 16px;
+    margin-bottom: 12px;
+  }
+  #panel h2 {
+    font-size: 17px;
+    margin: 4px 0 8px;
+  }
+  #panel button,
+  #panel input {
+    padding: 8px;
+    font-size: 13px;
+  }
+  #panel .row {
+    padding: 5px;
+  }
+  #panel p {
+    font-size: 11px;
+    margin-top: 7px;
+  }
+  .actions {
+    gap: 5px;
+    margin-top: 8px;
+  }
+  #effect {
+    font-size: 14px;
+  }
+}
+@media (orientation: portrait) and (max-width: 600px) {
+  #menu {
+    background: #04062199;
+    justify-content: center;
+  }
+  #cells {
+    top: 80px;
+  }
+  #panel header {
+    font-size: 19px;
+  }
+}
+#target {
+  position: absolute;
+  top: calc(var(--vert) + 21px);
+  left: 50%;
+  transform: translateX(-50%);
+  font:
+    700 15px raj,
+    sans-serif;
+  letter-spacing: 0.09em;
+  white-space: nowrap;
+}
+#target b {
+  font-size: 19px;
+  padding: 0 8px;
+}
+@media (orientation: portrait) and (max-width: 600px) {
+  #target {
+    top: 100px;
+  }
+}
+#panel [data-op='pilots'] {
+  grid-column: 1/-1;
+  color: var(--aqua);
+  background: #0a2239df;
+}
+#turntable {
+  display: none;
+}
+.choosing #turntable {
+  position: absolute;
+  inset: 0 4% 0 47%;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 16px;
+  padding-bottom: 4vh;
+  touch-action: none;
+  cursor: grab;
+}
+#turntable:active {
+  cursor: grabbing;
+}
+#turntable button {
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  margin: 0;
+  background: #06122bc9;
+  border: 1px solid #71f9ff70;
+  border-radius: 50%;
+  font: 26px/1 sans-serif;
+}
+#turntable button:hover {
+  color: #031125;
+  background: #71f9ff;
+}
+.choosing #panel {
+  width: min(350px, 40vw);
+}
+.roster {
+  display: grid;
+  gap: 6px;
+}
+#panel .roster button {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  text-align: left;
+  background: #09172ddd;
+  border-left: 3px solid var(--tone);
+}
+#panel .roster button[aria-pressed='true'] {
+  border-color: var(--tone);
+  background: linear-gradient(
+    105deg,
+    color-mix(in srgb, var(--tone) 24%, #080f28),
+    #0b1028f0
+  );
+  box-shadow: inset 4px 0 18px #b3e5ff0c;
+}
+#panel .roster button:hover {
+  background: #213453;
+}
+.roster i {
+  width: 12px;
+  height: 12px;
+  background: var(--tone);
+  transform: rotate(45deg);
+  box-shadow: 0 0 12px var(--tone);
+}
+.roster span {
+  font: 700 15px raj;
+  letter-spacing: 0.12em;
+  color: var(--tone);
+}
+.roster em {
+  margin-left: auto;
+  color: #bfd0ef;
+  font: 12px sans-serif;
+}
+#panel .kit {
+  color: #e8edff;
+}
+.choosing .actions {
+  grid-template-columns: 2fr 1fr;
+}
+.choosing .actions .primary {
+  grid-column: auto;
+}
+@media (max-height: 630px) {
+  .choosing #panel header {
+    display: none;
+  }
+  .choosing #panel h2 {
+    font-size: 17px;
+    margin: 3px 0 6px;
+  }
+  .roster {
+    gap: 4px;
+  }
+  #panel .roster button,
+  .choosing #panel .actions button {
+    padding: 7px 10px;
+    font-size: 13px;
+  }
+  .choosing #panel p,
+  .choosing .actions {
+    margin-top: 6px;
+  }
+}
+@media (max-height: 398px) {
+  #panel [data-op='pilots'] {
+    padding: 5px;
+  }
+  #panel:has([data-op='pilots']) header {
+    display: none;
+  }
+}
+@media (max-aspect-ratio: 92/100) {
+  .choosing #menu {
+    align-items: flex-end;
+    padding: 0 4vw 3vh;
+    background: linear-gradient(0deg, #040621 33%, transparent 77%);
+  }
+  .choosing #panel {
+    max-height: 48dvh;
+    width: 100%;
+  }
+  .choosing #panel header,
+  .choosing #panel small,
+  .choosing .roster span {
+    display: none;
+  }
+  .choosing #turntable {
+    inset: 0 0 50% 0;
+    padding-bottom: 0;
+  }
+  .roster {
+    grid-template-columns: 1fr 1fr;
+  }
+  #panel .roster button {
+    padding: 9px;
+    gap: 10px;
+  }
+}
+#turntable .replay {
+  width: auto;
+  padding: 0 16px;
+  border-radius: 22px;
+  font:
+    600 13px/1 system-ui,
+    sans-serif;
+  letter-spacing: 0.05em;
+  color: #99fcff;
+  background: #070f28df;
+}
+#turntable .replay:hover {
+  color: #06142a;
+  background: var(--aqua);
+}
+@media (max-height: 420px) {
+  .choosing #turntable {
+    padding-bottom: 2vh;
+    gap: 9px;
+  }
+  #turntable button {
+    height: 33px;
+    width: 33px;
+  }
+  #turntable .replay {
+    padding: 0 10px;
+    font-size: 12px;
+  }
+  .choosing #panel .kit {
+    font-size: 11px;
+  }
+}

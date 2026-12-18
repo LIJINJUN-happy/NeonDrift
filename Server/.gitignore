@@ -1,0 +1,5 @@
+.idea/*
+.qodo/*
+log/
+.continue/agents/new-config.yaml
+/.claude
