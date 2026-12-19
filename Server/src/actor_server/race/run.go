@@ -61,6 +61,17 @@ func Run() {
 		common.TranspondProtoPack(ptr, "RaceClosed", 1, sid)
 	}
 	mux := http.NewServeMux()
+	mux.HandleFunc("/flight.json", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.Header().Set("Cache-Control", "no-store")
+		json.NewEncoder(w).Encode(map[string]float64{
+			"hz": hz, "lap": lap, "finish": finish, "interval": interval,
+			"xRange": flightX, "yRange": flightY,
+			"lateralSpeed": lateralSpeed, "verticalSpeed": verticalSpeed, "boostSteering": boostSteering,
+			"steerResponse": steerResponse, "brakeResponse": brakeResponse, "reverseResponse": reverseResponse,
+			"wideRadius": wideRadius, "smallRadius": smallRadius, "gateMargin": gateMargin,
+		})
+	})
 	mux.HandleFunc("/balance.json", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		w.Header().Set("Cache-Control", "no-store")

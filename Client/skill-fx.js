@@ -34,7 +34,8 @@ export function skillFX(avatar) {
   fx.add(shards)
   let last = -1,
     elapsed = Infinity,
-    kit = -1
+    kit = -1,
+    flip = false
   const echo = new T.Group(),
     ice = new T.MeshBasicMaterial({
       color: 0x39caff,
@@ -102,6 +103,8 @@ export function skillFX(avatar) {
       cfg = skillConfig(id)
     if (last !== p.casts || kit !== id) {
       const fresh = kit === id && last >= 0 && last !== p.casts
+      // Finish a committed side roll instead of adding a second spin axis.
+      flip = id === 2 && !rig.suspension.rotation.z
       last = p.casts
       kit = id
       elapsed = p.activeMs
@@ -120,7 +123,7 @@ export function skillFX(avatar) {
     fx.visible = u < 1
     const envelope = Math.sin(Math.PI * u)
     if (id === 4) {
-      rig.hinges[0].part.rotation.z = tau * 3 * u
+      rig.hinges[0].part.rotation.z += tau * 3 * u
       if (p.activeMs && !originals.size) {
         root.traverseVisible((o) => {
           if (
@@ -136,14 +139,14 @@ export function skillFX(avatar) {
     }
     if (id === 1)
       for (const { s, part } of rig.hinges)
-        part.rotation.z = s * 0.48 * envelope
+        part.rotation.z += s * 0.48 * envelope
     if (!fx.visible) return
     if (id === 1) {
       echo.position.set(-p.dx * envelope, -p.dy * envelope, 1.3 * envelope)
       ice.opacity = 0.09 * (1 - u) * balance.Display.Glow
     }
     if (id === 0) root.rotation.x -= 0.22 * envelope
-    if (id === 2) {
+    if (id === 2 && flip) {
       const f = clamp(elapsed / 0.72)
       root.rotation.x += tau * f * f * (3 - 2 * f)
       for (const { hip, knee } of rig.limbs) {

@@ -9,6 +9,57 @@ const ease = (x) => {
 const step = (t, a, b) => ease((t - a) / (b - a))
 const hold = (t, a, b, c, d) => step(t, a, b) * (1 - step(t, c, d))
 const { sin, cos } = Math
+const period = 8.4
+
+// Trail samples live in the turntable's coordinates, so dragging the model also
+// turns the swept light. Taper by elapsed time, independent of refresh rate.
+function lightTrail(frame) {
+  const count = 36
+  const path = Array.from({ length: count }, () => new T.Vector3())
+  const times = new Float64Array(count)
+  const vertices = new T.BufferAttribute(new Float32Array(count * 6), 3)
+  const colors = new T.BufferAttribute(new Float32Array(count * 6), 3)
+  const geometry = new T.BufferGeometry()
+  const triangles = []
+  for (let i = 2; i < count * 2; i += 2)
+    triangles.push(i - 2, i - 1, i, i, i - 1, i + 1)
+  geometry.setIndex(triangles)
+  geometry.setAttribute('position', vertices.setUsage(T.DynamicDrawUsage))
+  geometry.setAttribute('color', colors.setUsage(T.DynamicDrawUsage))
+  const strip = new T.Mesh(geometry, new T.MeshBasicMaterial({
+    transparent: true, vertexColors: true, depthWrite: false,
+    blending: T.AdditiveBlending, side: T.DoubleSide,
+  }))
+  strip.frustumCulled = false
+  frame.add(strip)
+  let first = 0, size = 0
+  const tip = new T.Vector3()
+  return function trace(t, joint, x, y, z, strength, width, color) {
+    if (t < times[first] || t - times[first] > .12 || strength <= .001) size = 0
+    strip.visible = strength > .001
+    if (!strip.visible) return
+    if (!size || t - times[first] >= 1 / 90) {
+      first = (first + count - 1) % count
+      size = Math.min(count, size + 1)
+      times[first] = t
+    }
+    frame.worldToLocal(joint.localToWorld(tip.set(x, y, z)))
+    path[first].copy(tip)
+    for (let i = 0; i < size; i++) {
+      const j = (first + i) % count
+      const p = path[j]
+      const fade = unit(1 - (t - times[j]) / .33)
+      const r = width * fade / Math.max(.3, p.length())
+      vertices.setXYZ(2 * i, p.x, p.y, p.z)
+      vertices.setXYZ(2 * i + 1, p.x * (1 - r), p.y * (1 - r), p.z * (1 - r))
+      const light = strength * fade * fade
+      colors.setXYZ(2 * i, (color.r + .36) * light, (color.g + .36) * light, (color.b + .36) * light)
+      colors.setXYZ(2 * i + 1, color.r * light * .11, color.g * light * .11, color.b * light * .11)
+    }
+    geometry.setDrawRange(0, (size - 1) * 6)
+    vertices.needsUpdate = colors.needsUpdate = true
+  }
+}
 
 // Preview choreography runs after the flight rig poses the joints each frame.
 // All coordinates here are in the pilot's turntable frame, with -Z facing out.
@@ -18,7 +69,9 @@ export function showcase(scene, hero, spark) {
   const frame = new T.Group()
   scene.add(frame)
   frame.visible = false
+  const trails = [lightTrail(frame), lightTrail(frame)]
   const shine = spark(frame, 0, 0, 0, 0xffffff, 1, 1, 0)
+  const palms = limbs.map(() => spark(frame, 0, 0, 0, 0xffffff, 1, 1, 0))
   const material = () =>
     new T.MeshBasicMaterial({
       color: 0xffffff,
@@ -53,15 +106,8 @@ export function showcase(scene, hero, spark) {
   const origin = new T.Vector3()
   const up = new T.Vector3(0, 1, 0)
   const rest = new T.Euler()
-  let start = 0,
-    last = -1,
-    previous = []
+  let start = 0, last = -1
   const reduced = matchMedia('(prefers-reduced-motion: reduce)')
-  function reset() {
-    for (const { part, base } of previous) part.rotation.copy(base)
-    previous = []
-    frame.visible = false
-  }
   function arc(i, x, y, z, r, alpha, rx = 0, ry = 0, rz = 0) {
     const o = arcs[i]
     o.visible = alpha > 0.001
@@ -115,283 +161,333 @@ export function showcase(scene, hero, spark) {
     sparks.instanceMatrix.needsUpdate = true
   }
   const restDir = new T.Vector3()
-  // Joint rotations use shoulder pitch, outward sweep, elbow flexion and leg tuck.
-  function pose(
-    l,
-    pitch,
-    sweep,
-    flex,
-    tuck,
-    bend,
-    spread = 0.18,
-    twist = 0,
-    grip = 0.62,
-  ) {
-    const { s, upper, elbow, hip, knee, fingers } = l
+  // Mirror lateral angles at the shoulder, elbow, hip and wrist. Positive pitch
+  // takes an arm forward. A bent knee and a pointed boot trail behind the hip.
+  function arm(l, pitch, sweep, flex, twist, grip, wrist = 0) {
+    const { s, upper, elbow, hand, fingers } = l
     upper.rotation.set(pitch, s * twist, s * sweep, 'ZXY')
-    elbow.rotation.set(flex, -s * 0.09, -s * 0.09)
-    hip.rotation.set(tuck, s * 0.08, s * spread, 'ZXY')
-    knee.rotation.x = -bend
-    fingers.rotation.z = -s * grip
+    elbow.rotation.set(flex, -s * .13, -s * .1)
+    hand.rotation.set(wrist, s * (.34 - .23 * grip), -s * .11)
+    fingers.rotation.set(.02, 0, -s * grip)
   }
+  function leg(l, tuck, bend, spread, toe = -.21) {
+    const { s, hip, knee, boot } = l
+    hip.rotation.set(tuck, s * .12, s * spread, 'ZXY')
+    knee.rotation.set(-bend, .06 * s, -.04 * s)
+    boot.rotation.set(toe, s * .13, s * .06)
+  }
+  // Layer the joint motion over a continuous weight shift, including the
+  // recovery at the loop seam. Capture the pivot before translating the pilot.
   return function show(race, now, thrust) {
     const id = race.preview
     if (id === null) {
-      if (frame.visible) reset()
+      frame.visible = false
       last = -1
       return 0
     }
     if (last !== race.showNumber) {
-      reset()
-      previous = rig.hinges.map(({ part }) => ({
-        part,
-        base: part.rotation.clone(),
-      }))
       last = race.showNumber
       start = now
-      const color = [0xff520d, 0x1beeff, 0xff319b, 0x8cff12, 0x943aff][id]
-      for (const o of [...arcs, sparks, shine])
+      const color = [0xff560e, 0x29ddff, 0xff349e, 0x94ff28, 0xa45aff][id]
+      for (const o of [...arcs, sparks, shine, ...palms])
         o.material.color.set(color).multiplyScalar(1.75)
     }
-    // Rest between entrances; reduced-motion users can still explicitly replay a move.
     const elapsed = (now - start) / 1000
     const t = reduced.matches
-      ? race.replay
-        ? Math.min(4, elapsed)
-        : 4
-      : elapsed % 6.5
+      ? race.replay ? Math.min(elapsed, period) : 0
+      : elapsed % period
     frame.visible = true
     frame.position.copy(root.position)
     frame.quaternion.setFromEuler(rest.set(0, root.rotation.y, 0))
     frame.scale.copy(root.scale)
     sparks.visible = false
-    shine.material.opacity = 0
     for (const o of arcs) o.visible = false
     origin.set(0, 0, 0)
-    let lift = 0,
-      yaw = 0,
-      flip = 0,
-      roll = 0,
-      flare = 0,
-      drive = 0
-    let zoom = 0
-    const breath = 0.03 * sin((t * tau) / 3.25)
-    thorax.rotation.set(-0.66 + breath, 0, 0, 'ZXY')
-    pelvicPivot.rotation.set(-0.55, 0, 0, 'ZXY')
-    head.rotation.set(0.13, -0.12, 0, 'YXZ')
+    const phase = t * tau / period
+    const breath = sin(phase * 3 + id)
+    const sway = sin(phase * 2 + id * 1.6)
+    let lift = .048 * breath, side = .053 * sway, depth = 0
+    let yaw = .09 * sway, flip = 0, roll = .043 * cos(phase * 2 + id)
+    let flare = 0, drive = 0, zoom = 0, trail = 0, glow = 0
+    let strikeSide = 1, impact = -1
+    rig.suspension.position.set(0, 0, 0)
+    thorax.rotation.set(-.14 + .033 * breath, .08 * sway, .04 * sway, 'ZXY')
+    pelvicPivot.rotation.set(-.08, -.055 * sway, -.043 * sway, 'ZXY')
+    head.rotation.set(.12 + .035 * breath, .28 - .14 * sway, -.06 * sway, 'YXZ')
+
     if (id === 0) {
-      // Ember: compress, ignite, corkscrew and brake with one knee up.
-      const coil = hold(t, 0, 0.42, 0.44, 0.78),
-        jet = hold(t, 0.4, 0.68, 1.42, 2.2)
-      const spin = step(t, 0.42, 1.63)
-      yaw = tau * spin - 0.52 * coil + 0.3 * hold(t, 1.4, 1.7, 2, 2.6)
-      lift = -0.22 * coil + 0.27 * jet
-      roll = -0.38 * jet
-      flip = 0.18 * coil - 0.4 * jet
-      drive = jet
-      zoom = 0.43 * jet
+      // Ember checks the igniter, winds up, cuts a flaming helix, then
+      // lunges toward the viewer and brings a fist back to the chest.
+      const check = hold(t, 0, .58, .92, 1.48)
+      const coil = hold(t, .72, 1.45, 1.57, 2.03)
+      const turn = step(t, 1.53, 3.09)
+      const jet = hold(t, 1.45, 1.91, 2.91, 3.64)
+      const catchAir = hold(t, 2.69, 3.32, 3.51, 4.09)
+      const launch = hold(t, 3.52, 4.12, 4.73, 5.59)
+      const brake = hold(t, 4.8, 5.47, 5.64, 6.29)
+      const salute = hold(t, 5.72, 6.39, 7.1, 8.13)
+      const nod = hold(t, 6.46, 6.76, 6.81, 7.17)
+      yaw += tau * turn - .68 * coil + .67 * catchAir - .27 * launch + .32 * salute
+      roll += .29 * coil - .59 * jet + .25 * catchAir - .36 * launch + .16 * brake
+      flip = -.35 * coil - .24 * jet - .82 * launch + .32 * brake
+      lift += -.2 * coil + .34 * jet - .19 * catchAir + .17 * launch - .15 * brake
+      side += .32 * sin(turn * tau) - .19 * catchAir + .17 * launch
+      depth = .17 * coil - .34 * launch
+      zoom = .5 * jet + .22 * catchAir + .08 * launch - .19 * salute
+      drive = .88 * jet + launch
+      trail = jet + .66 * launch
+      glow = .38 * check + .77 * coil + .47 * launch
+      head.rotation.y += -.81 * check + .48 * coil - .49 * jet + .56 * launch
+      head.rotation.x += -.38 * check + .47 * launch - .23 * nod
+      thorax.rotation.y += -.32 * coil + .27 * jet + .19 * brake
+      pelvicPivot.rotation.y += .27 * coil - .41 * jet + .14 * launch
       for (const l of limbs) {
-        const lead = l.s === 1
-        pose(
-          l,
-          0.08 + 0.6 * coil - 0.35 * jet,
-          0.44 + 0.5 * coil + (lead ? 1.07 : 0.05) * jet,
-          0.48 + 0.92 * coil,
-          (lead ? 0.53 : 0.07) + 0.76 * coil - 0.2 * jet,
-          (lead ? 0.86 : 0.37) + 0.65 * coil,
-        )
+        const lead = l.s < 0
+        const fist = lead ? check + salute : 0
+        const reach = lead ? launch : 0
+        arm(l, .15 + .28 * fist - .57 * coil - .37 * jet + 2.24 * reach - .42 * launch,
+          .37 - .28 * fist + (lead ? 1.15 : .34) * jet + .85 * brake + .1 * catchAir,
+          .48 + 1.47 * fist + .62 * coil - .31 * jet - .38 * launch + .54 * catchAir,
+          .11 + .63 * fist - .2 * jet, .7 + .39 * (fist + coil) - .51 * brake, -.19 * fist)
+        leg(l, (lead ? .12 : .51) + .73 * (coil + catchAir) - .39 * launch + (lead ? .66 : .1) * brake,
+          (lead ? .32 : .8) + .73 * coil + .51 * catchAir + .51 * brake - .21 * launch,
+          .17 + .25 * jet + .15 * brake, -.23 - .29 * launch)
       }
       for (let i = 0; i < 2; i++)
-        arc(
-          i + 2,
-          0,
-          lift - 0.32 + i * 0.34,
-          0,
-          0.59 + 0.42 * jet,
-          jet * 0.92,
-          1.25 + i * 0.48,
-          0,
-          yaw + i * Math.PI,
-        )
-      origin.set(0, -0.42, 0)
-      burst(t - 0.48, 0.94, 1.16, id)
-      flare = hold(t, 0.39, 0.53, 0.56, 0.92)
+        arc(i + 2, 0, lift - .36 + i * .47, 0, .76 + .39 * jet, jet * .93,
+          1.14 + .42 * i, .28, yaw + i * Math.PI)
+      origin.set(side, lift - .43, depth)
+      burst(t - 1.56, 1.31, 1.47, id)
+      burst(t - 3.84, 1.13, 1.65, id)
+      flare = hold(t, 1.48, 1.67, 1.75, 2.24) + hold(t, 3.7, 3.94, 4.03, 4.41)
     } else if (id === 1) {
-      // Kestrel: fold both wings, bank through the turn, then fan out.
-      const fold = hold(t, 0, 0.43, 0.69, 1.12),
-        spread = hold(t, 0.65, 1.04, 2.18, 3.12)
-      const bank = hold(t, 0.12, 0.63, 0.7, 1.3)
-      yaw = 2.64 * bank - 0.29 * spread
-      roll = 0.54 * bank - 0.21 * spread
-      flip = -0.3 * fold
-      lift = -0.12 * fold + 0.12 * spread
-      zoom = 0.24 * bank + 0.58 * spread
+      // Kestrel scans the horizon. The wing roots lead the feather tips
+      // through a back-facing fan, a dive and a braking flare.
+      const scout = hold(t, 0, .7, .98, 1.54)
+      const fold = hold(t, .45, 1.12, 1.57, 2.16)
+      const turn = step(t, .97, 2.41)
+      const fan = hold(t, 1.58, 2.25, 3.15, 3.96)
+      const dive = hold(t, 2.99, 3.81, 4.17, 4.96)
+      const brake = hold(t, 4.04, 4.81, 5.4, 6.23)
+      const perch = hold(t, 5.31, 6.27, 7.18, 8.29)
+      const tip = hold(t, 6.33, 6.79, 6.95, 7.65)
+      yaw += 3.52 * turn + (tau - 3.52) * step(t, 3.07, 4.78) - .43 * scout + .44 * brake - .28 * perch
+      roll += -.32 * fold + .18 * fan + 1.18 * dive - .36 * brake + .17 * perch
+      flip = -.34 * fold - .93 * dive + .21 * brake
+      lift += -.12 * fold + .14 * fan - .28 * dive + .22 * brake
+      side += .22 * fold - .38 * dive + .18 * brake
+      zoom = .32 * turn * (1 - step(t, 4.99, 6.18)) + .42 * dive + .21 * fan
+      drive = .42 * fan + .84 * dive + .24 * brake
+      trail = .86 * fan + dive + .67 * brake
+      head.rotation.y += -.84 * scout + .63 * fan - .67 * dive + .49 * perch
+      head.rotation.x += .43 * dive - .25 * tip
+      thorax.rotation.z += -.22 * dive + .18 * brake
+      pelvicPivot.rotation.z -= .37 * dive
       for (const { s, part } of rig.hinges) {
-        part.rotation.z =
-          s * (-1.12 * fold + 0.32 * spread + 0.055 * sin(t * 5) * spread)
-        part.rotation.y = -s * 0.68 * fold
+        const sweep = hold(t + .085 * s, 1.47, 2.16, 3.06, 3.89)
+        const flutter = sin(10 * t + s * .48) * (.065 * fan + .095 * brake)
+        part.rotation.z = s * (-1.04 * fold + .39 * sweep - .52 * dive + .43 * brake + flutter + .14 * perch)
+        part.rotation.y = -s * (.78 * fold + .42 * dive - .15 * brake)
       }
       for (const l of limbs) {
-        pose(
-          l,
-          -0.16 + 0.9 * fold,
-          0.74 - 0.48 * fold + 0.86 * spread,
-          0.32 + 1.44 * fold,
-          0.1 + 0.48 * fold,
-          0.38 + 0.67 * fold + 0.15 * l.s,
-          0.16 + 0.09 * spread,
-        )
-        arc(
-          l.s === 1 ? 2 : 3,
-          l.s * 0.43,
-          0.38,
-          0,
-          0.74,
-          spread * 0.78,
-          0.4,
-          l.s * 0.2,
-          l.s === 1 ? -0.4 : 2.65,
-        )
+        const signal = l.s > 0 ? scout + perch : 0
+        const inside = l.s < 0
+        arm(l, -.07 + .35 * signal + .46 * fold - .38 * dive + .28 * brake,
+          .6 - .35 * fold + 1.03 * fan + (inside ? -.34 : .61) * dive + 1.29 * brake - .43 * signal,
+          .37 + 1.77 * signal + 1.23 * fold - .24 * fan - .18 * brake,
+          .14 + .36 * signal, .44 + .42 * fold - .31 * (fan + brake), .24 * tip)
+        leg(l, .13 + .5 * fold + (inside ? .54 * dive : -.32 * dive) + (inside ? .09 : .72) * perch,
+          .34 + .73 * fold + (inside ? .65 : -.17) * dive + .54 * brake + (inside ? .04 : .82) * perch,
+          .18 + .18 * fan + .12 * brake, -.34 - .28 * dive)
+        arc(inside ? 2 : 3, .44 * l.s, .37 + lift, 0, .75 + .2 * fan, .75 * (fan + brake),
+          .43, l.s * .28, (inside ? 2.65 : -.4) + .35 * sin(phase * 3))
       }
-      origin.set(0, 0.44, 0.16)
-      burst(t - 0.8, 1.3, 1.76, id)
-      drive = 0.45 * spread
+      origin.set(0, .37 + lift, .12)
+      burst(t - 1.95, 1.39, 1.84, id)
+      burst(t - 4.51, 1.13, 1.55, id)
     } else if (id === 2) {
-      // Pulse: spring up into a tucked backflip; ears overshoot on landing.
-      const crouch = hold(t, 0, 0.35, 0.37, 0.61),
-        air = hold(t, 0.32, 0.64, 1.16, 1.57)
-      const tuck = hold(t, 0.42, 0.71, 0.96, 1.35),
-        wave = hold(t, 1.27, 1.62, 2.73, 3.27)
-      const rebound = hold(t, 1.25, 1.53, 1.55, 1.85)
-      flip = tau * step(t, 0.39, 1.34) - 0.25 * crouch
-      lift = -0.23 * crouch + 0.24 * air - 0.15 * rebound
-      roll = 0.21 * wave
-      zoom = 0.36 * air + 0.24 * wave
-      head.rotation.z = -0.29 * wave
+      // Pulse bounces twice to find the beat, flips, kicks out of the tuck
+      // and waves while the ears keep oscillating after each landing.
+      const hop = hold(t, .12, .44, .49, .8) + hold(t, .79, 1.14, 1.21, 1.56)
+      const crouch = hold(t, 1.13, 1.65, 1.74, 2.09)
+      const air = hold(t, 1.68, 2.17, 2.78, 3.41)
+      const tuck = hold(t, 1.86, 2.19, 2.55, 3.02)
+      const kick = hold(t, 2.58, 3.03, 3.23, 3.76)
+      const land = hold(t, 3.06, 3.48, 3.59, 4.03)
+      const spring = hold(t, 3.57, 4.19, 4.55, 5.16)
+      const wave = hold(t, 4.38, 5.03, 6.15, 6.79)
+      const wink = hold(t, 5.91, 6.52, 6.7, 7.24)
+      const bow = hold(t, 6.72, 7.34, 7.48, 8.29)
+      const bounce = sin(9.2 * t) * hop
+      flip = tau * step(t, 1.79, 3.17) - .38 * crouch - .29 * land - .45 * bow
+      lift += .16 * hop - .25 * crouch + .28 * air - .21 * land + .19 * spring - .1 * bow
+      roll += .19 * bounce + .51 * kick - .33 * spring + .24 * wave - .17 * wink
+      side += .18 * bounce + .2 * kick - .2 * spring + .08 * wave
+      yaw += -.45 * crouch + .67 * kick - .41 * spring + .32 * wave
+      zoom = .59 * air + .35 * kick + .22 * hop + .24 * spring + .15
+      drive = .5 * hop + .87 * air + .51 * spring
+      trail = air + .47 * kick + .48 * spring
+      glow = .3 * hop + .52 * wave
+      head.rotation.z += .18 * bounce - .32 * wave + .29 * wink
+      head.rotation.x += -.33 * tuck + .24 * spring - .18 * bow
+      thorax.rotation.x -= .38 * tuck
+      pelvicPivot.rotation.x += .26 * tuck
       for (const { s, part } of rig.hinges) {
-        part.rotation.x =
-          0.28 + 0.73 * tuck - 0.39 * crouch + 0.31 * wave * sin(13 * t + s)
-        part.rotation.z = -s * (0.26 + 0.37 * rebound)
+        const wag = sin(12.7 * t + s) * (.26 * hop + .38 * land + .19 * wave)
+        part.rotation.x = .28 + .66 * tuck - .36 * crouch + .43 * spring + wag
+        part.rotation.z = -s * (.26 + .35 * land + .21 * hop + .31 * wink)
       }
       for (const l of limbs) {
-        const hand = l.s === 1 ? wave : 0
-        pose(
-          l,
-          0.08 + 0.95 * tuck,
-          0.49 +
-            0.48 * crouch +
-            0.46 * wave +
-            hand * (0.63 + 0.23 * sin(t * 14)),
-          0.55 + 0.51 * tuck + 0.83 * hand,
-          0.18 + 1.2 * tuck + 0.53 * crouch,
-          0.46 + 1.46 * tuck + 0.6 * crouch + hand * 0.96,
-          0.21 + 0.12 * wave,
-          0,
-          0.42 - 0.36 * wave,
-        )
+        const hand = l.s < 0 ? wave : 0
+        const flick = sin((t - 4.98) * 12.1)
+        const foot = l.s > 0 ? kick : 0
+        arm(l, .17 + .67 * tuck - .3 * crouch + .26 * hand + .56 * wink,
+          .47 + .42 * hop + .38 * crouch - .31 * tuck + 1.06 * kick + .86 * spring +
+            hand * (1.62 + .35 * flick) - .28 * wink,
+          .59 + .61 * hop + .78 * tuck - .34 * kick + .57 * hand + 1.18 * wink,
+          .14 + .42 * wink, .46 + .5 * tuck - .43 * wave, .36 * hand * cos(12.1 * (t - 4.98)))
+        leg(l, .23 + .49 * hop + .58 * crouch + 1.12 * tuck + 1.09 * foot + .48 * land + .37 * hand,
+          .5 + .38 * hop + .61 * crouch + 1.29 * tuck - .37 * foot + .78 * land + .91 * hand,
+          .16 + .23 * hop + .46 * kick + .1 * spring, -.19 - .39 * foot)
       }
-      arc(
-        0,
-        0,
-        -0.84,
-        0,
-        0.34 + step(t, 0.31, 0.98) * 0.73,
-        hold(t, 0.3, 0.4, 0.48, 1),
-        Math.PI / 2,
-      )
-      origin.set(0.08, 0.18, 0)
-      burst(t - 1.25, 1.15, 1.45, id)
-      drive = 0.8 * air
-    } else if (id === 3) {
-      // Bastion: brace, draw back the right gauntlet, strike and recover.
-      const wind = hold(t, 0, 0.69, 0.71, 0.96),
-        hit = hold(t, 0.69, 0.94, 1.47, 2.27)
-      const brace = hold(t, 0, 0.44, 1.68, 2.53)
-      yaw = 0.72 * wind - 0.57 * hit
-      flip = -0.23 * hit
-      lift = -0.14 * brace
-      zoom = 0.29 * hit
-      head.rotation.y = -yaw * 0.7
-      for (const l of limbs) {
-        const fist = l.s === 1
-        pose(
-          l,
-          fist ? 0.32 - 0.83 * wind + 1.31 * hit : 0.34 - 0.64 * hit,
-          0.33 + 0.21 * wind,
-          fist ? 1.26 + 0.36 * wind - 1.18 * hit : 1.3 + 0.68 * wind,
-          0.13 + brace * (fist ? 0.12 : 0.73),
-          0.34 + 0.62 * brace,
-          0.29 + 0.21 * brace,
-          0,
-          1.16,
-        )
-      }
-      drive = 0.46 * hit
-      flare = hold(t, 0.23, 0.77, 0.91, 1.32)
-    } else {
-      // Nova: levitate, open the palms, and precess the orbital crown.
-      const rise = hold(t, 0.09, 1.22, 2.74, 3.84),
-        open = hold(t, 0.42, 1.58, 2.81, 3.96)
-      lift = 0.14 * rise
-      yaw = -0.57 * rise
-      zoom = 0.52 * rise
-      head.rotation.x += 0.32 * open
-      rig.hinges[0].part.rotation.z = tau * step(t, 0.22, 3.59)
-      for (const l of limbs)
-        pose(
-          l,
-          0.02 + 0.22 * open,
-          0.57 + 1.19 * open,
-          0.49 - 0.23 * open,
-          0.14 + 0.38 * rise,
-          0.49 + 0.55 * rise,
-          0.15 + 0.18 * rise,
-          0,
-          0.34 - 0.27 * open,
-        )
-      for (let i = 0; i < 4; i++) {
-        const angle = t * 2.35 + (i * Math.PI) / 2
-        arc(
-          i,
-          0,
-          0.14 + lift,
-          0,
-          0.8 + 0.41 * rise,
-          0.8 * open,
-          1.13 + 0.24 * sin(angle),
-          0.67 * cos(angle),
-          angle,
-        )
-      }
-      origin.set(0, -0.68, 0)
-      burst(t - 0.68, 2.56, 1.48, id)
-    }
-    root.position.y += lift * root.scale.y
-    root.rotation.y += yaw
-    root.rotation.x += flip
-    root.rotation.z += roll
-    thrust.value = drive
-    if (id === 3) {
-      const fist = limbs.find((l) => l.s === 1).hand
-      fist.getWorldPosition(origin)
-      frame.worldToLocal(origin)
       for (let i = 0; i < 2; i++) {
-        const age = t - 0.9 - i * 0.11
-        arc(
-          i,
-          origin.x,
-          origin.y,
-          origin.z - 0.04,
-          0.12 + 0.86 * step(age, 0, 0.65),
-          hold(age, 0, 0.06, 0.1, 0.68),
-          0,
-          -0.52,
-        )
+        const age = t - [1.73, 3.42][i]
+        arc(i, 0, -1, 0, .28 + step(age, 0, .9) * .95, hold(age, 0, .13, .25, .91), Math.PI / 2)
       }
-      burst(t - 0.91, 0.79, 1.3, id)
+      origin.set(side, lift, 0)
+      burst(t - 2.9, 1.34, 1.52, id)
+      burst(t - 6.22, .99, 1.16, id)
+    } else if (id === 3) {
+      // Bastion plants a wide stance, blocks, throws a quick jab, then
+      // loads the other shoulder for a much heavier punch and recoil.
+      const brace = hold(t, .06, .75, 4.53, 5.72)
+      const guard = hold(t, .19, .92, 1.24, 1.72)
+      const jab = hold(t, 1.22, 1.59, 1.78, 2.37)
+      const wind = hold(t, 1.94, 3.03, 3.19, 3.59)
+      const hit = hold(t, 3.12, 3.51, 4.02, 4.92)
+      const recoil = hold(t, 3.48, 3.78, 3.9, 4.32)
+      const vent = hold(t, 4.42, 5.32, 5.87, 6.54)
+      const proud = hold(t, 5.82, 6.59, 7.55, 8.33)
+      const nod = hold(t, 6.72, 7.02, 7.08, 7.49)
+      strikeSide = t < 2.4 ? -1 : 1
+      impact = t - (t < 2.8 ? 1.55 : 3.45)
+      yaw += .24 * guard - .65 * jab - .83 * wind + .93 * hit - .18 * recoil + .36 * proud
+      flip = -.17 * brace - .11 * jab + .21 * wind - .25 * hit + .19 * vent
+      roll += .12 * guard - .19 * wind + .24 * hit - .14 * vent
+      lift += -.18 * brace + .11 * jab - .12 * wind + .19 * hit - .11 * recoil + .13 * vent
+      side += .08 * jab + .21 * wind - .14 * hit
+      depth = -.2 * jab + .21 * wind - .41 * hit + .13 * recoil
+      zoom = .19 * brace - .14 * wind + .34 * recoil - .14 * proud
+      drive = .35 * jab + .72 * hit + .26 * vent
+      trail = .62 * jab + hit
+      glow = .37 * guard + .75 * wind + .34 * vent
+      head.rotation.y -= .72 * (yaw - .09 * sway)
+      head.rotation.x += -.21 * guard + .28 * hit - .25 * nod
+      thorax.rotation.y += -.26 * jab - .36 * wind + .3 * hit
+      pelvicPivot.rotation.y += .29 * jab + .4 * wind - .43 * hit
+      for (const l of limbs) {
+        const rear = l.s > 0
+        const extend = rear ? hit : jab
+        const chamber = rear ? wind : .38 * jab
+        arm(l, .14 + .22 * brace - .83 * chamber + 1.42 * extend - .39 * vent + .38 * proud,
+          .33 + .52 * chamber - .19 * extend + .83 * vent - .24 * proud,
+          .74 + .64 * brace + .64 * guard - 1.26 * extend + .19 * wind + 1.09 * proud,
+          .13 + .63 * guard + .62 * proud, 1.12 - .83 * vent, -.23 * vent)
+        leg(l, .13 + (rear ? .19 : .77) * brace + .31 * wind - (rear ? .39 : .06) * hit,
+          .33 + .63 * brace + .29 * wind - .21 * hit, .24 + .21 * brace + .1 * vent)
+      }
+      flare = hold(impact, -.16, .02, .07, .49) * (strikeSide > 0 ? 1 : .61)
+    } else {
+      // Nova gathers two lights into a miniature orrery, suspends it while
+      // turning, then casts it outward and slowly folds into a bow.
+      const gather = hold(t, .03, 1.16, 1.43, 2.46)
+      const rise = hold(t, .85, 2.64, 5.17, 6.93)
+      const open = hold(t, 1.37, 2.62, 4.03, 4.91)
+      const draw = hold(t, 3.84, 4.78, 4.9, 5.59)
+      const cast = hold(t, 4.82, 5.43, 5.78, 6.89)
+      const bow = hold(t, 6.05, 7.04, 7.27, 8.34)
+      const spin = step(t, 1.84, 4.66)
+      lift += -.12 * gather + .21 * rise - .11 * draw + .14 * cast - .09 * bow
+      yaw += .47 * gather - tau * spin + .46 * cast + .29 * bow
+      roll += .24 * sin(tau * spin) + .13 * cast
+      flip = -.19 * gather + .19 * open - .23 * draw + .17 * cast - .42 * bow
+      zoom = .14 + .48 * rise + .21 * cast - .19 * bow
+      drive = .28 * rise + .54 * cast
+      glow = .62 * gather + .44 * open + .67 * draw + .96 * cast
+      trail = .73 * open + .94 * cast
+      head.rotation.x += -.34 * gather + .29 * open - .33 * draw + .34 * cast - .21 * bow
+      head.rotation.y += .43 * sin(tau * spin) - .28 * gather
+      thorax.rotation.y += .32 * sin(tau * spin)
+      pelvicPivot.rotation.y -= .23 * sin(tau * spin)
+      const ring = rig.hinges[0].part
+      ring.rotation.z = phase + tau * 2 * step(t, .66, 6.89)
+      ring.rotation.x = .48 * open - .47 * draw + .26 * cast
+      for (const l of limbs) {
+        const float = sin(phase * 3 + l.s) * open
+        const collect = gather + draw + .49 * bow
+        arm(l, .11 + .56 * collect - .14 * open + .32 * cast,
+          .57 - .39 * collect + 1.17 * open + .29 * float + 1.36 * cast,
+          .48 + .85 * collect - .21 * open - .28 * cast,
+          .21 + .75 * collect - .54 * open, .34 + .31 * collect - .27 * (open + cast), -.31 * open + .37 * cast)
+        leg(l, .13 + (l.s > 0 ? .68 : .14) * rise + .19 * gather,
+          .4 + (l.s > 0 ? .88 : .23) * rise + .12 * draw, .15 + .14 * open, -.32 - .28 * rise)
+      }
+      for (let i = 0; i < 4; i++) {
+        const angle = phase * 3 + (i * Math.PI) / 2
+        arc(i, 0, .14 + lift, -.4 * gather,
+          .32 + .86 * rise - .49 * draw + .42 * cast,
+          .75 * hold(t, .52, 1.38, 5.36, 6.42),
+          1.12 + .46 * sin(angle), .71 * cos(angle), angle)
+      }
+      origin.set(0, .25 + lift, -.39)
+      burst(t - 1.53, 2.07, 1.43, id)
+      burst(t - 5.11, 1.52, 1.92, id)
+      flare = .76 * hold(t, 4.14, 4.92, 5.11, 5.56)
+    }
+
+    // Let the small joints settle a beat after the torso changes direction.
+    for (const l of limbs) {
+      const swayArm = sin(phase * 3 - .43 + .6 * l.s)
+      l.upper.position.y = .568 + .017 * swayArm
+      l.upper.rotation.z += l.s * (.052 * swayArm - .05 * roll)
+      l.elbow.rotation.x += .067 * sin(phase * 3 - .98 + .6 * l.s)
+      l.hand.rotation.x += .081 * sin(phase * 3 - 1.32 + l.s)
+      l.hip.rotation.x += .072 * cos(phase * 2 + l.s)
+      l.knee.rotation.x -= .087 * cos(phase * 2 + l.s - .69)
+      l.boot.rotation.x += .083 * sin(phase * 2 + l.s - .94)
+      l.engine.rotation.set(-.51 - .23 * drive, .06 * l.s, .22 * l.s + .17 * roll)
+    }
+    root.position.add(restDir.set(side, lift, depth).multiplyScalar(root.scale.y).applyQuaternion(frame.quaternion))
+    root.rotation.y += yaw
+    root.rotation.x = flip
+    root.rotation.z = roll
+    thrust.value = drive
+    for (let i = 0; i < limbs.length; i++) {
+      const l = limbs[i]
+      const palm = palms[i]
+      frame.worldToLocal(l.hand.localToWorld(palm.position.set(0, -.095, 0)))
+      const power = id === 3 && l.s !== strikeSide ? .12 * glow : glow
+      palm.scale.setScalar(.25 + .46 * power)
+      palm.material.opacity = power
+      if (id === 1) {
+        trails[i](t, rig.hinges[i].part, l.s * .83, .35, .31, trail, .19, shine.material.color)
+      } else if (id === 2) {
+        trails[i](t, l.boot, 0, -.1, -.21, trail, .14, shine.material.color)
+      } else {
+        trails[i](t, l.hand, 0, -.13, 0, trail, id === 3 ? .19 : .13, shine.material.color)
+      }
+    }
+    if (id === 3) {
+      origin.copy(palms[strikeSide > 0 ? 1 : 0].position)
+      for (let i = 0; i < 2; i++) {
+        const age = impact - i * .11
+        arc(i, origin.x, origin.y, origin.z - .09, .12 + .95 * step(age, 0, .64),
+          hold(age, 0, .06, .13, .69), 0, strikeSide * .23)
+      }
+      burst(impact, .77, strikeSide > 0 ? 1.49 : .98, id)
     }
     shine.position.copy(origin)
-    shine.scale.setScalar(0.3 + 0.94 * flare)
+    shine.scale.setScalar(.3 + .92 * flare)
     shine.material.opacity = flare
     return zoom
   }

@@ -95,7 +95,7 @@ func (r *room) shockwave(source *player) {
 		if p == source || p.Finish != 0 || p.using(nova) {
 			continue
 		}
-		if sq(p.Distance-source.Distance)+sq((p.X-source.X)*13.9)+sq((p.Y-source.Y)*11.4) <= sq(rules.Bastion.Radius) {
+		if sq(p.Distance-source.Distance)+sq((p.X-source.X)*flightX)+sq((p.Y-source.Y)*flightY) <= sq(rules.Bastion.Radius) {
 			p.skill.shock = ticks(rules.Bastion.SlowSeconds)
 		}
 	}
@@ -103,7 +103,7 @@ func (r *room) shockwave(source *player) {
 func (p *player) flightModifiers() (float32, float32, float32, float32) {
 	a := &p.skill
 	_, duration := rules.timing(p.Character)
-	agility, response := float32(1), float32(.27)
+	agility, inertia := float32(1), float32(0)
 	var sx, sy float32
 	p.Passive = false
 	switch p.Character {
@@ -116,7 +116,7 @@ func (p *player) flightModifiers() (float32, float32, float32, float32) {
 		}
 	case kestrel:
 		agility += rules.Kestrel.Agility
-		response = min(1, response/max(.01, 1-rules.Kestrel.InertiaCut))
+		inertia = rules.Kestrel.InertiaCut
 		if a.active > 0 {
 			p.Speed += rules.Kestrel.Forward * hz / float32(duration)
 			sx = a.x / float32(duration)
@@ -143,7 +143,7 @@ func (p *player) flightModifiers() (float32, float32, float32, float32) {
 		p.Speed *= 1 - loss
 		p.slow--
 	}
-	return agility, response, sx, sy
+	return agility, inertia, sx, sy
 }
 func (p *player) syncAbility() {
 	a := &p.skill

@@ -4,7 +4,9 @@ export const tracks = await fetch('/tracks.json', { cache: 'no-store' }).then(
 export function gateAt(track, i) {
   const m = tracks[track],
     j = (i - 1) % m.gates.length
-  return { sign: m.gates[j], rise: 0.32 * m.heights[j] }
+  const sign = m.gates[j],
+    rise = 0.32 * m.heights[j]
+  return { wideX: -0.41 * sign, smallX: 0.64 * sign, rise }
 }
 export function trackLabel(id) {
   const m = tracks[id]

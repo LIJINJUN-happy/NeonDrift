@@ -1,6 +1,7 @@
 import { tracks, gateAt, trackLabel, trackPicker } from './tracks.js'
 import { skillCard, skillHud, gateHelp } from './skills.js'
 import { characters } from './characters.js'
+import { flight } from './steering.js'
 const $ = (id) => document.getElementById(id)
 const screen = $('screen'),
   cells = document.querySelectorAll('#cells b')
@@ -17,6 +18,7 @@ export const race = {
   active: false,
   received: 0,
   history: [],
+  acknowledged: null,
   practiceTrack: 0,
   preview: null,
   showNumber: 0,
@@ -121,6 +123,7 @@ function connect() {
     if (s.phase !== race.state?.phase || s.room !== race.state?.room) {
       page = s.phase
       race.history = []
+      race.acknowledged = null
       seq = 0
       race.reset = true
     }
@@ -140,6 +143,8 @@ function connect() {
     race.active = ['countdown', 'race'].includes(s.phase)
     document.body.classList.toggle('flying', race.active)
     if (race.active) {
+      const consumed = race.history.findLast((h) => h.seq <= race.me.seq)
+      if (consumed) race.acknowledged = consumed
       race.history = race.history.filter((h) => h.seq > race.me.seq)
       hud(s)
     } else if (!['join', 'board', 'history', 'routes'].includes(page)) render(s)
@@ -179,31 +184,38 @@ function hud(s) {
   document
     .getElementById('effect')
     .classList.toggle('perfect', p.effect.startsWith('PERFECT'))
-  const i = Math.floor(p.distance / 200) + 1
-  const remaining = Math.ceil(i * 200 - p.distance)
-  const { sign, rise: y } = gateAt(s.track, i)
-
-  function cue(x, y, r, color) {
-    const dx = (x - p.x) * 13.9,
-      dy = (y - p.y) * 11.4
-    const arrow =
-      Math.hypot(dx, dy) <= r
-        ? '◎'
-        : '→↗↑↖←↙↓↘'[(Math.round((Math.atan2(dy, dx) * 4) / Math.PI) + 8) % 8]
-    return '<b style=color:' + color + '>' + arrow + '</b>'
-  }
-  $('target').innerHTML = p.finish
-    ? ''
-    : i === 36
-      ? 'FINISH · ' + remaining + ' M'
-      : cue(-0.41 * sign, y, 5.1, '#6dfaff') +
-        remaining +
-        ' M' +
-        cue(0.64 * sign, -y, 3, '#ffbc30')
   cells.forEach(
     (b, i) =>
       (b.style.width = Math.max(0, Math.min(1, p.energy - i)) * 100 + '%'),
   )
+}
+function gateCue(dx, dy, radius, color) {
+  const aligned = Math.hypot(dx, dy) <= radius + flight.gateMargin
+  const mark = aligned
+    ? '◎'
+    : '→↗↑↖←↙↓↘'[(Math.round((Math.atan2(dy, dx) * 4) / Math.PI) + 8) % 8]
+  return '<b style=color:' + color + '>' + mark + '</b>'
+}
+const targetHud = $('target')
+let lastTarget
+export function guideGate(distance, x, y) {
+  const i = Math.floor(distance / flight.interval) + 1
+  const remaining = Math.ceil(Math.min(i * flight.interval, flight.finish) - distance)
+  let target = ''
+  if (!race.me.finish) {
+    if (i * flight.interval >= flight.finish) {
+      target = 'FINISH · ' + remaining + ' M'
+    } else {
+      const { wideX, smallX, rise } = gateAt(race.state.track, i)
+      target = gateCue((wideX - x) * flight.xRange, (rise - y) * flight.yRange, flight.wideRadius, '#6dfaff') +
+        remaining + ' M' +
+        gateCue((smallX - x) * flight.xRange, (-rise - y) * flight.yRange, flight.smallRadius, '#ffbc30')
+    }
+  }
+  if (target !== lastTarget) {
+    targetHud.innerHTML = target
+    lastTarget = target
+  }
 }
 function render(s = race.state) {
   race.chooseTrack = page === 'routes'

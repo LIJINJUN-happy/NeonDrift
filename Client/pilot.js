@@ -246,9 +246,9 @@ export function pilot(scene,spark){
    }
  }
  const heave=follow(1.2,.69),sway=follow(1.04,.74),surge=follow(.96,.7)
- const bankSpring=follow(2.14,.68),spine=follow(1.87,.75),turnHead=follow(2.28),gaze=follow(1.68),twist=follow(1.54)
- const hipsRoll=follow(1.26,.69),hipsYaw=follow(1.24),hipsPitch=follow(1.34,.71)
- const liftSpring=follow(2),pullSpring=follow(1.85),wind=follow(1.18),launch=follow(2.04,.82)
+ const bankSpring=follow(3.85,.84),spine=follow(3.05,.83),turnHead=follow(2.85),gaze=follow(2.4),twist=follow(2.3)
+ const hipsRoll=follow(2.75,.79),hipsYaw=follow(2.05),hipsPitch=follow(2.48,.78)
+ const liftSpring=follow(3.1),pullSpring=follow(2.4),wind=follow(1.18),launch=follow(2.62,.82)
  const response={x:0,y:0,z:0,lift:0,load:0}
  const clothLag=Array.from({length:9},(_,i)=>follow(5.4-i*.23,.86))
  let windPhase=0,pressure=0,boostPrev=0
@@ -258,6 +258,9 @@ export function pilot(scene,spark){
  }
  // Blend held gliding poses with slow asymmetric weight transfers. All angles are in radians.
  function animate(time,dt,bank,climb,lean,boost,curve,grade,drop,mx,my,action){
+   // The display, flight gestures and skills layer over a fresh pose each frame.
+   suspension.rotation.set(0,0,0)
+   for(const {part,rest} of rig.hinges)part.rotation.copy(rest)
    const {coil,snap,flash}=action
    const flare=coil*(1-.32*snap)
    const lift=liftSpring(climb,dt)
@@ -290,16 +293,16 @@ export function pilot(scene,spark){
    response.load=jetKick
    const roll=tilt+shift*.114+.029*breath*free
    // Lead with the shoulders. The hips follow a little later as the legs stream out.
-   const chestPitch=spine(-.675-.548*throttle+.16*lift+.34*grade+(.071*buoyancy-.04*swell+.02*gust)*free-.105*jetKick-.045*ay,dt)
-   const yaw=twist(-.12*lean-.081*ax-.128*shift+.055*free*sin(time*1.741+.38),dt)
-   const counter=hipsRoll(.58*tilt-.071*shift-.067*ax+.029*free*sin(tide-.71),dt)
-   const stride=hipsPitch(-.54-.551*throttle+.122*lift+.27*grade-.08*jetKick+(.059*buoyancy+.043*rise)*free,dt)
+   const chestPitch=spine(-.96-.36*throttle+.20*lift+.34*grade+(.041*buoyancy-.024*swell+.015*gust)*free-.105*jetKick-.065*ay,dt)
+   const yaw=twist(-.15*lean-.081*ax-.10*shift+.042*free*sin(time*1.741+.38),dt)
+   const counter=hipsRoll(.78*tilt-.062*shift-.055*ax+.022*free*sin(tide-.71),dt)
+   const stride=hipsPitch(-.84-.36*throttle+.16*lift+.27*grade-.08*jetKick+(.039*buoyancy+.027*rise)*free,dt)
    const waist=hipsYaw(.1*shift-.07*lean+.079*ax,dt)
-   const compact=chestPitch*(1-.58*coil)+.08*coil
-   const attack=compact+(-1.385-compact)*snap
+   const compact=chestPitch*(1-.24*coil)-.06*coil
+   const attack=bound(compact+(-1.44-compact)*snap,-1.47,-.49)
    thorax.rotation.set(attack,yaw+.105*coil-.087*snap,roll,'ZXY')
-   pelvicPivot.rotation.set(stride*(1-coil-snap)-.084*coil-1.185*snap,waist-.127*coil,counter,'ZXY')
-   suspension.position.set(-.032*balance,.014+.014*breath*free,.028*shift)
+   pelvicPivot.rotation.set(stride*(1-flare-snap)-.64*flare-1.28*snap,waist-.127*coil,counter,'ZXY')
+   suspension.position.set(-.039*balance,.014+.014*breath*free,-.12-.13*throttle+.025*shift)
    // The helmet stabilises the horizon and anticipates upcoming bends.
    head.rotation.set(-.42*coil+.16*snap+gaze(-.71*chestPitch+.31*grade+.03*breath*free+.26*drop+.058*lift,dt),
       turnHead(-.27*lean-.167*ax-.42*curve-.103*free*sin(.97*time+.61)+.026*breath,dt),
@@ -358,7 +361,7 @@ export function pilot(scene,spark){
    scarf.attributes.position.needsUpdate=true
    return response
  }
- const rig={thorax,pelvicPivot,head,limbs}
+ const rig={suspension,thorax,pelvicPivot,head,limbs,hinges:[]}
  return {root,animate,motors,rig,equip:wardrobe(root,head,body,limbs,ribbon,motors,rig)}
 }
 
@@ -612,6 +615,7 @@ function wardrobe(root, head, body, limbs, ribbon, motors, rig) {
       }
     }
     for (const part of mounts) bake(part)
+    for (const hinge of hinges) hinge.rest = hinge.part.rotation.clone()
     return { mounts, hinges, palette }
   }
   return (id) => {

@@ -96,6 +96,54 @@ func TestGates(t *testing.T) {
 		}
 	}
 }
+
+func TestGateRim(t *testing.T) {
+	r := room{}
+	wide, height, small := r.center(1)
+	for _, tc := range []struct {
+		name               string
+		x, y, radius, gain float32
+	}{
+		{"wide", wide, height, wideRadius, rules.Gates.Wide.Energy},
+		{"small", small, -height, smallRadius, rules.Gates.Small.Energy},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			for _, offset := range []float32{gateMargin - .05, gateMargin + .05} {
+				p := &player{Rider: &pb.Rider{Distance: interval - 1, X: tc.x, Y: tc.y + (tc.radius+offset)/flightY}}
+				r.members = []*player{p}
+				r.step(1)
+				if offset < gateMargin {
+					if p.Energy != tc.gain || p.PerfectCount != 0 || p.slow != 0 {
+						t.Fatalf("rim contact should earn a normal hit: %v", p.Rider)
+					}
+				} else if p.Energy != 0 || p.slow == 0 {
+					t.Fatalf("flight outside the outer rim should miss: %v", p.Rider)
+				}
+			}
+		})
+	}
+}
+
+func TestSteeringStopsAndReverses(t *testing.T) {
+	for _, speed := range []float32{lateralSpeed, verticalSpeed} {
+		position, velocity := steerAxis(0, speed, -speed, 0)
+		if position >= 0 || velocity >= 0 {
+			t.Fatal("reversing should change direction on the next tick", position, velocity)
+		}
+		position, velocity = 0, speed
+		for range 5 {
+			position, velocity = steerAxis(position, velocity, 0, 0)
+		}
+		if velocity > .01 || position > .03 {
+			t.Fatal("neutral input should stop without visible drift", position, velocity)
+		}
+		position, velocity = steerAxis(.99, speed, speed, 0)
+		if position != 1 || velocity != 0 {
+			t.Fatal("outward velocity should clear at the flight limit", position, velocity)
+		}
+	}
+}
+
 func TestQuick(t *testing.T) {
 	g := game{rooms: map[string]*room{}, sessions: map[uint32]*player{}, store: &storage{}, send: func(uint32, *pb.S2CRace) {}}
 	for i := uint32(1); i <= 5; i++ {

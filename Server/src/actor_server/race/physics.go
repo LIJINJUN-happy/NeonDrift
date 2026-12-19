@@ -12,6 +12,20 @@ const lap = 2400
 const finish = 3 * lap
 const interval = 200
 
+const (
+	flightX         = 13.9
+	flightY         = 11.4
+	lateralSpeed    = 1.52
+	verticalSpeed   = 1.39
+	boostSteering   = .15
+	steerResponse   = .44
+	brakeResponse   = .65
+	reverseResponse = .68
+	wideRadius      = 5.1
+	smallRadius     = 3.0
+	gateMargin      = .55
+)
+
 type player struct {
 	*pb.Rider
 	sid                        uint32
@@ -38,6 +52,24 @@ type room struct {
 func clamp(v float32) float32            { return min(float32(1), max(float32(-1), v)) }
 func sq(x float32) float32               { return x * x }
 func (p *player) effect(s string, t int) { p.Effect = s; p.effectEnd = t + 21 }
+
+func steerAxis(position, velocity, target, inertia float32) (float32, float32) {
+	response := float32(steerResponse)
+	if target == 0 {
+		response = brakeResponse
+	} else if velocity*target < 0 {
+		response = reverseResponse
+	}
+	if inertia != 0 {
+		response = 1 - float32(math.Pow(float64(1-response), 1/float64(max(.01, 1-inertia))))
+	}
+	velocity += (target - velocity) * response
+	position = clamp(position + velocity/hz)
+	if position*velocity > 0 && (position == -1 || position == 1) {
+		velocity = 0
+	}
+	return position, velocity
+}
 
 func (r *room) step(t int) {
 	elapsed := t - r.start
@@ -118,18 +150,18 @@ func (r *room) step(t int) {
 			p.Thrust = max(0, p.Thrust-1.0/12)
 		}
 		p.Speed = 86 + (rules.BoostSpeed[p.Character]-86)*p.Thrust
-		factor := 1 + .15*p.Thrust
-		agility, response, sx, sy := p.flightModifiers()
-		p.Dx += (clamp(c.X)*1.28*factor*agility - p.Dx) * response
-		p.Dy += (clamp(c.Y)*1.22*factor*agility - p.Dy) * response
+		agility, inertia, sx, sy := p.flightModifiers()
+		factor := (1 + boostSteering*p.Thrust) * agility
 		oldX, oldY, old := p.X, p.Y, p.Distance
-		p.X = clamp(p.X + p.Dx/hz + sx)
-		p.Y = clamp(p.Y + p.Dy/hz + sy)
+		p.X, p.Dx = steerAxis(p.X, p.Dx, clamp(c.X)*lateralSpeed*factor, inertia)
+		p.Y, p.Dy = steerAxis(p.Y, p.Dy, clamp(c.Y)*verticalSpeed*factor, inertia)
+		p.X = clamp(p.X + sx)
+		p.Y = clamp(p.Y + sy)
 		p.Distance += p.Speed / hz
 		// Interpolate lateral coordinates at the crossing to avoid frame-dependent hits.
 		hit := func(d, x, y, radius float32) bool {
 			f := (d - old) / (p.Distance - old)
-			return sq((oldX+(p.X-oldX)*f-x)*13.9)+sq((oldY+(p.Y-oldY)*f-y)*11.4) <= sq(radius)
+			return sq((oldX+(p.X-oldX)*f-x)*flightX)+sq((oldY+(p.Y-oldY)*f-y)*flightY) <= sq(radius)
 		}
 		for _, w := range r.wakes {
 			if w.Owner != p.Id && !w.taken[p.Id] && old <= w.Distance && p.Distance >= w.Distance && hit(w.Distance, w.X, w.Y, 4) {
@@ -150,10 +182,10 @@ func (r *room) step(t int) {
 			p.Boost = false
 		} else if d := float32(i * interval); p.Distance >= d {
 			switch {
-			case hit(d, small, -y, 3):
-				p.gate(t, rules.Gates.Small, hit(d, small, -y, 3*rules.Gates.PerfectRadiusRatio))
-			case hit(d, wide, y, 5.1):
-				p.gate(t, rules.Gates.Wide, hit(d, wide, y, 5.1*rules.Gates.PerfectRadiusRatio))
+			case hit(d, small, -y, smallRadius+gateMargin):
+				p.gate(t, rules.Gates.Small, hit(d, small, -y, smallRadius*rules.Gates.PerfectRadiusRatio))
+			case hit(d, wide, y, wideRadius+gateMargin):
+				p.gate(t, rules.Gates.Wide, hit(d, wide, y, wideRadius*rules.Gates.PerfectRadiusRatio))
 			default:
 				p.miss(t)
 			}

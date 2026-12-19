@@ -1,7 +1,9 @@
 import { skillFX } from './skill-fx.js'
+import { flightGestures } from './gestures.js'
 import { balance } from './skills.js'
 import { showcase } from './showcase.js'
-import { race, input, cast } from './race.js'
+import { race, input, cast, guideGate } from './race.js'
+import { advanceSteering, clamp, flight, predictSteering, tickMs } from './steering.js'
 import { course } from './course.js'
 import * as T from 'three'
 import { ignition, exhaust } from './burst.js'
@@ -24,7 +26,6 @@ const keys = new Set(),
     ArrowDown: 'y-',
     KeyS: 'y-',
   }
-const clamp = (v, a = -1, b = 1) => Math.min(b, Math.max(v, a))
 const damp = (a, b, rate, dt) => b + (a - b) * Math.exp(-dt * rate)
 const rand = (a, b) => a + (b - a) * Math.random()
 const scene = new T.Scene(),
@@ -221,6 +222,7 @@ function spark(parent, x, y, z, color, w, h, opacity) {
 const hero = pilot(scene, spark),
   bird = hero.root
 const effects = skillFX(hero),
+  gestures = flightGestures(hero.rig),
   flame = { value: 0 }
 const timer = { value: 0 },
   fireControl = ignition(),
@@ -428,8 +430,6 @@ window.addEventListener('resize', size)
 size()
 let x = 0,
   y = 0,
-  dx = 0,
-  dy = 0,
   roll = 0,
   lean = 0,
   pitch = 0,
@@ -446,6 +446,33 @@ let orbit = null,
   touchId = -1,
   charging = false
 let wantsSkill = false
+let pose = { x: 0, y: 0, dx: 0, dy: 0 }
+let steeringSnapshot = null, correctionX = 0, correctionY = 0
+const held = (a, b) => +(keys.has(a) || keys.has(b))
+const firing = () => keys.has('Space') || charging
+
+function steeringIntent() {
+  if (down) {
+    // Lead the drag target by the distance needed to brake.
+    const aim = (target, position, velocity) => {
+      const error = target - position
+      return Math.abs(error) < .008 ? 0 : clamp((error - velocity * .043) * 7.5)
+    }
+    return [aim(down.tx, pose.x, pose.dx), aim(down.ty, pose.y, pose.dy)]
+  }
+  return [
+    held('ArrowRight', 'KeyD') - held('ArrowLeft', 'KeyA'),
+    held('ArrowUp', 'KeyW') - held('ArrowDown', 'KeyS'),
+  ]
+}
+function sendControl() {
+  if (race.state?.phase !== 'race' || race.me?.finish) return
+  const [u, v] = steeringIntent()
+  input(u, v, firing())
+}
+// Keep sending held controls at the simulation rate, even on a slow render frame.
+setInterval(sendControl, tickMs)
+
 el('skill').onclick = () => {
   if (race.state?.phase === 'race') wantsSkill = true
 }
@@ -457,8 +484,7 @@ function clear() {
   orbit = null
   touchId = -1
   charging = false
-  dx = 0
-  dy = 0
+  sendControl()
 }
 addEventListener('blur', clear)
 document.addEventListener('visibilitychange', clear)
@@ -477,13 +503,16 @@ addEventListener('keydown', (e) => {
     !e.ctrlKey
   ) {
     e.preventDefault()
-    keys.add(e.code)
-    if (axis[e.code]) down = null
-    lastMove = time
+    if (!keys.has(e.code)) {
+      keys.add(e.code)
+      if (axis[e.code]) down = null
+      lastMove = time
+      sendControl()
+    }
   }
 })
 addEventListener('keyup', (e) => {
-  keys.delete(e.code)
+  if (keys.delete(e.code)) sendControl()
 })
 const full = el('full')
 full.onclick = async () => {
@@ -516,6 +545,7 @@ boostBtn.addEventListener('pointerdown', (e) => {
   boostBtn.setPointerCapture(e.pointerId)
   touchId = e.pointerId
   charging = true
+  sendControl()
 })
 addEventListener('contextmenu', (e) => e.preventDefault())
 document.body.addEventListener('pointerdown', (e) => {
@@ -552,16 +582,15 @@ addEventListener('pointermove', (e) => {
     lastMove = time
   }
   if (down?.id !== e.pointerId) return
-  down.tx = clamp(down.x0 + ((e.clientX - down.sx) * 3.72) / W)
-  down.ty = clamp(down.y0 - ((e.clientY - down.sy) * 4.42) / H)
+  down.tx = clamp(down.x0 + ((e.clientX - down.sx) * 4.1) / W)
+  down.ty = clamp(down.y0 - ((e.clientY - down.sy) * 4.7) / H)
   lastMove = time
 })
 for (let key of ['pointerup', 'pointercancel', 'lostpointercapture'])
   addEventListener(key, (e) => {
     if (down?.id === e.pointerId) {
       down = null
-      dx *= 0.47
-      dy *= 0.47
+      sendControl()
     }
     if (orbit?.id === e.pointerId) {
       orbit = null
@@ -570,6 +599,7 @@ for (let key of ['pointerup', 'pointercancel', 'lostpointercapture'])
     if (e.pointerId === touchId) {
       charging = false
       touchId = -1
+      sendControl()
     }
   })
 const vec = new T.Vector3(),
@@ -577,8 +607,7 @@ const vec = new T.Vector3(),
 const showPilot = showcase(scene, hero, spark)
 const drawCourse = course(scene, spark, bird)
 let prev = 0,
-  progress = 0,
-  lastSend = 0
+  progress = 0
 const compass = el('ribbon'),
   segments = Array.from(compass.children)
 function loop(t) {
@@ -597,15 +626,6 @@ function loop(t) {
     size()
   }
   time += dt
-  const held = (a, b) => +(keys.has(a) || keys.has(b))
-  let u = held('ArrowRight', 'KeyD') - held('ArrowLeft', 'KeyA'),
-    v = held('ArrowUp', 'KeyW') - held('ArrowDown', 'KeyS')
-  if (u || v || down) lastMove = time
-  if (down) {
-    u = clamp((down.tx - x) * 7)
-    v = clamp((down.ty - y) * 7)
-  }
-
   changeMap(
     race.state?.room
       ? race.state.track
@@ -614,7 +634,10 @@ function loop(t) {
         : 0,
   )
   const p = race.me
-  if (race.reset) effects.reset()
+  if (race.reset) {
+    effects.reset()
+    gestures.reset()
+  }
   hero.equip(race.preview ?? p?.character ?? race.character)
   if (race.reset) {
     race.reset = false
@@ -622,27 +645,27 @@ function loop(t) {
     progress = p?.distance || 0
     x = p?.x || 0
     y = p?.y || 0
-    dx = dy = 0
+    pose = { x, y, dx: p?.dx || 0, dy: p?.dy || 0 }
+    correctionX = correctionY = 0
+    steeringSnapshot = null
     if (!race.active) clear()
   }
-  const oldX = x,
-    oldY = y
-  const racing = race.state?.phase === 'race' && !p.finish
+  const racing = race.state?.phase === 'race' && p && !p.finish
+  const [u, v] = racing ? steeringIntent() : [0, 0]
+  if (u || v || down) lastMove = time
   if (wantsSkill) {
-    if (racing) cast(u, v)
+    if (racing) {
+      sendControl()
+      cast(u, v)
+    }
     wantsSkill = false
   }
   flame.value = racing && p.character === 0 && p.activeMs ? 1 : 0
-  const fire = racing && p.energy > 0 && (keys.has('Space') || charging)
-  if (racing && t - lastSend >= 31) {
-    input(u, v, keys.has('Space') || charging)
-    lastSend = t
-  }
-  if (!racing) u = v = 0
+  const fire = racing && p.energy > 0 && firing()
   if (fire || orbit) lastMove = time
   const act = fireControl.update(dt, fire)
   const { coil, snap, flash } = act
-  // Predict the ignition locally, then follow the same thrust as the race simulation.
+  // Keep ignition effects responsive while following the server's thrust.
   const output = racing ? (p.thrust ?? +p.boost) : 0
   boost = damp(boost, output, 19, dt)
   compose.uniforms.warp.value =
@@ -657,53 +680,51 @@ function loop(t) {
   compose.uniforms.boost.value = boost + 0.61 * flash
   timer.value = time
   const agile = racing && p.character === 1
-  const hspeed =
-      (1.28 + boost * 0.19) * (agile ? 1 + balance.Kestrel.Agility : 1),
-    vspeed = 1.22 + boost * 0.188
-  dx = damp(
-    dx,
-    u * hspeed,
-    down ? 19 : u ? 9 : 10,
-    dt / (agile ? Math.max(0.01, 1 - balance.Kestrel.InertiaCut) : 1),
-  )
-  dy = damp(dy, v * vspeed, down ? 19 : v ? 9 : 10, dt)
-  x = clamp(x + dx * dt)
-  y = clamp(y + dy * dt)
-  if (Math.abs(x) === 1) dx = 0
-  if (Math.abs(y) === 1) dy = 0
-  if (race.active) {
-    const lag = clamp(
-      (t - race.received) / 1000 + race.history.length / 30,
-      0,
-      0.12,
-    )
-    const k = 1 - Math.exp(-dt * (agile && p.activeMs ? 38 : 10))
-    x = clamp(x + (clamp(p.x + p.dx * lag) - x) * k)
-    y = clamp(y + (clamp(p.y + p.dy * lag) - y) * k)
+  const factor = (1 + flight.boostSteering * output) * (agile ? 1 + balance.Kestrel.Agility : 1)
+  const inertia = agile ? balance.Kestrel.InertiaCut : 0
+  const now = performance.now()
+  if (racing) {
+    advanceSteering(pose, u, v, factor, inertia, dt * 1000)
+    if (p !== steeringSnapshot) {
+      const confirmed = predictSteering(p, race.received, now, race.acknowledged, race.history, factor, inertia)
+      const limit = agile && p.activeMs ? 0 : .095
+      correctionX = clamp(pose.x + correctionX - confirmed.x, -limit, limit)
+      correctionY = clamp(pose.y + correctionY - confirmed.y, -limit, limit)
+      pose = confirmed
+      steeringSnapshot = p
+    }
+    correctionX *= Math.exp(-dt * 24)
+    correctionY *= Math.exp(-dt * 24)
+    x = clamp(pose.x + correctionX)
+    y = clamp(pose.y + correctionY)
+  } else if (p && race.active) {
+    x = p.x
+    y = p.y
   }
-  const mx = clamp((x - oldX) / dt / hspeed),
-    my = clamp((y - oldY) / dt / vspeed)
-  lean = damp(lean, mx, 6, dt)
-  pitch = damp(pitch, my, 6.2, dt)
-  speed = race.active ? p.speed : 72
+  // Animate from input and flight velocity so a network correction never kicks the rig.
+  const mx = racing ? .58 * u + .42 * clamp(pose.dx / (flight.lateralSpeed * factor)) : 0
+  const my = racing ? .55 * v + .45 * clamp(pose.dy / (flight.verticalSpeed * factor)) : 0
+  lean = damp(lean, mx, 13, dt)
+  pitch = damp(pitch, my, 12, dt)
+  speed = race.active ? p.speed : race.preview !== null ? 12 : 72
   const theta = heading(distance),
     grade = slope(distance)
   const ds = (speed * dt) / Math.hypot(1, Math.tan(theta), Math.tan(grade))
   if (race.active) {
     const aim =
-      p.distance + p.speed * clamp((t - race.received) / 1000, 0, 0.15)
+      Math.min(flight.finish, p.distance + p.speed * clamp((now - race.received) / 1000, 0, 0.1))
     progress =
       Math.abs(aim - progress) > 16
         ? aim
-        : damp(progress + speed * dt, aim, 14, dt)
-    distance = progress % 2400
+        : Math.min(flight.finish, Math.max(progress, damp(progress + speed * dt, aim, 18, dt)))
+    distance = progress % flight.lap
+    guideGate(progress, x, y)
   } else {
-    distance = (distance + ds) % 2400
+    distance = (distance + ds) % flight.lap
   }
   travel = (travel + ds) % 142
-  drawCourse(progress, dt, time)
   const turn = heading(distance + 67) - theta
-  roll = damp(roll, -mx * 0.467 - turn * 0.72, 6.7, dt)
+  roll = damp(roll, clamp(-mx * .84 - turn * .52, -.96, .96), 14, dt)
   orbitA = damp(orbitA, orbit?.a || 0, orbit ? 17 : 5.35, dt)
   orbitB = damp(orbitB, orbit?.b || 0, orbit ? 17 : 5.35, dt)
   const roam = clamp(Math.abs(orbitA) * 1.5 + Math.abs(orbitB) * 2, 0, 1)
@@ -721,16 +742,21 @@ function loop(t) {
     my,
     act,
   )
-  const bob = motion.y * scale
-  const xx = routeX(distance) + x * 13.9,
-    yy = routeY(distance) + y * 11.4
+  const drift = scale * (race.active ? .45 : 1)
+  const bob = drift * motion.y
+  const xx = routeX(distance) + x * flight.xRange,
+    yy = routeY(distance) + y * flight.yRange
   bird.position.set(
-    xx + scale * (Math.cos(theta) * motion.x - Math.sin(theta) * motion.z),
+    xx + drift * (Math.cos(theta) * motion.x - Math.sin(theta) * motion.z),
     yy + bob,
-    scale * (Math.sin(theta) * motion.x + Math.cos(theta) * motion.z),
+    drift * (Math.sin(theta) * motion.x + Math.cos(theta) * motion.z),
   )
-  bird.rotation.set(0, -theta - 0.184 * lean, 0, 'YXZ')
-  if (race.active) effects.update(p, dt)
+  bird.rotation.set(0, -theta - .23 * lean, 0, 'YXZ')
+  drawCourse(progress, dt, time, x, y)
+  if (race.active) {
+    gestures.update(p, race.state, now / 1000, dt, mx, boost, my, fire)
+    effects.update(p, dt)
+  }
   plasma.update(time, act)
 
   // A third-person camera follows the tangent, with a damped orbital offset.
@@ -746,13 +772,13 @@ function loop(t) {
   camera.rotation.set(
     elevator * (1 - roam) + orbitB,
     look + orbitA,
-    (-roll * 0.193 + turn * 0.155) * (1 - roam),
+    clamp(-roll * .11 + turn * .12, -.12, .12) * (1 - roam),
     'YXZ',
   )
   const focal = gap * Math.tan((fov * Math.PI) / 360) * 2
   const height =
     0.146 - 0.028 * boost - 0.081 * roam - y * 0.079 * (1 - roam) - 0.025 * coil
-  const side = race.active ? (0.211 * x + 0.037 * lean) * (1 - roam) : 0.23
+  const side = race.active ? (.143 * x + .055 * lean) * (1 - roam) : .23
   vec.set(-side * focal * Math.min(ratio, 1.9), height * focal, gap)
   vec.applyQuaternion(camera.quaternion)
   camera.position
@@ -764,13 +790,14 @@ function loop(t) {
     const tall = ratio < 0.92
     camera.rotation.set(0, -theta, 0, 'YXZ')
     camera.projectionMatrix.elements[8] = tall ? 0 : -0.435
-    camera.projectionMatrix.elements[9] = tall ? -0.48 : -0.08
+    camera.projectionMatrix.elements[9] = tall ? -.55 : -.08
     camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert()
     bird.rotation.y = -theta + race.angle
-    bird.rotation.x = 0.55
     camera.position.copy(bird.position)
     const zoom = showPilot(race, t, thrust)
-    const radius = (tall ? 5.3 : Math.max(3.36, 4.85 / ratio)) + zoom
+    const radius = tall
+      ? (7.3 + zoom) * scale
+      : Math.max(H < 500 ? 3.95 : 3.68, 5.35 / ratio) + zoom
     camera.position.add(
       vec.set(0, 0, radius).applyQuaternion(camera.quaternion),
     )
