@@ -17,6 +17,7 @@ import (
 const characterCount = 5
 
 type game struct {
+	loaded   chan loadedReplay
 	tick     int
 	rooms    map[string]*room
 	players  map[string]*player
@@ -48,6 +49,7 @@ func (g *game) login(s uint32, c *pb.C2SRace) {
 			p.Character = c.Character
 		}
 	}
+	p.loading = false
 	p.Online = true
 	p.sid = s
 	p.input = nil
@@ -66,7 +68,40 @@ func (g *game) command(s uint32, c *pb.C2SRace) {
 		return
 	}
 	r := p.room
+	if r != nil && r.commands(p, c, g.tick) {
+		return
+	}
+	if r != nil && p.Out != 0 && (c.Op == "input" || c.Op == "skill") {
+		return
+	}
 	switch c.Op {
+	case "survivalBoard", "ghostBoard":
+		if r == nil && c.Track < trackCount {
+			g.store.specialBoard(s, c.Op, c.Track, c.Name)
+		}
+		return
+	case "mate":
+		if r == nil || r.kind != teams || r.mode != "private" || r.phase != "waiting" || r.members[0] != p {
+			return
+		}
+		found := c.Rival == ""
+		for _, q := range r.members[1:] {
+			if q.Id == c.Rival {
+				found = true
+			}
+		}
+		if !found || r.mate == c.Rival {
+			return
+		}
+		r.mate = c.Rival
+		for i, m := range r.members {
+			m.Team = r.team(i)
+			m.Ready = i == 0
+		}
+		for _, m := range r.members {
+			g.snapshot(m)
+		}
+		return
 	case "track":
 		if r == nil || r.phase != "waiting" || r.mode != "private" || r.members[0] != p || c.Track >= trackCount {
 			g.fail(s, "仅房主可在等待时选择有效赛道")
@@ -110,6 +145,7 @@ func (g *game) command(s uint32, c *pb.C2SRace) {
 		g.snapshot(p)
 		return
 	case "leave":
+		p.loading = false
 		g.leave(p)
 		g.snapshot(p)
 		return
@@ -141,34 +177,45 @@ func (g *game) command(s uint32, c *pb.C2SRace) {
 			g.leave(p)
 			if r.mode == "private" {
 				next := g.rooms[r.next]
-				if next == nil || next.phase != "waiting" || len(next.members) >= 4 {
+				if next == nil || next.phase != "waiting" || len(next.members) >= next.capacity() {
 					next = g.create("private")
 					next.track = r.track
+					next.kind = r.kind
 					r.next = next.code
 				}
 				g.join(p, next)
 			} else {
-				g.command(s, &pb.C2SRace{Op: r.mode, Track: r.track})
+				g.command(s, &pb.C2SRace{Op: r.mode, Track: r.track, Kind: r.kind, Rival: r.rival})
 			}
 		}
+		return
+	}
+	kind := c.Kind
+	if kind == "" {
+		kind = standard
+	}
+	soloKind := kind == standard || kind == endurance || kind == timeTrial
+	if (c.Op == "practice" && !soloKind) || ((c.Op == "quick" || c.Op == "create") && !validKind(kind)) {
+		g.fail(s, "无效赛制")
 		return
 	}
 	switch c.Op {
 	case "join":
 		r = g.rooms[c.Room]
-		if r == nil || r.code != c.Room || r.mode != "private" || r.phase != "waiting" || len(r.members) >= 4 {
+		if r == nil || r.code != c.Room || r.mode != "private" || r.phase != "waiting" || len(r.members) >= r.capacity() {
 			g.fail(s, "房间不存在、已满或已开赛")
 			return
 		}
 	case "quick":
 		for _, q := range g.rooms {
-			if q.phase == "matching" && len(q.members) < 4 {
+			if q.phase == "matching" && q.kind == kind && len(q.members) < q.capacity() {
 				r = q
 				break
 			}
 		}
 		if r == nil {
 			r = g.create("quick")
+			r.kind = kind
 			r.phase = "matching"
 			r.track = drawTrack()
 		}
@@ -177,15 +224,28 @@ func (g *game) command(s uint32, c *pb.C2SRace) {
 			g.fail(s, "未知赛道")
 			return
 		}
+		if kind == timeTrial && c.Rival != "guide" {
+			if !p.loading {
+				p.loading = true
+				g.loadReplay(p, c)
+			}
+			return
+		}
 		r = g.create("practice")
+		r.kind = kind
+		if kind == timeTrial {
+			r.rival = "guide"
+			r.replay = guide(c.Track)
+		}
 		r.track = c.Track
 	case "create":
 		r = g.create("private")
+		r.kind = kind
 	default:
 		return
 	}
 	g.join(p, r)
-	if r.mode == "practice" || r.mode == "quick" && len(r.members) == 4 {
+	if r.mode == "practice" || r.mode == "quick" && len(r.members) == r.capacity() {
 		r.countdown(g.tick)
 	}
 }
@@ -194,7 +254,7 @@ func (g *game) create(mode string) *room {
 		n, _ := rand.Int(rand.Reader, big.NewInt(900000))
 		code := fmt.Sprint(n.Int64() + 100000)
 		if g.rooms[code] == nil {
-			r := &room{code: code, mode: mode, phase: "waiting", start: g.tick}
+			r := &room{kind: standard, code: code, mode: mode, phase: "waiting", start: g.tick}
 			g.rooms[code] = r
 			return r
 		}
@@ -202,6 +262,9 @@ func (g *game) create(mode string) *room {
 }
 func (g *game) join(p *player, r *room) {
 	p.room = r
+	p.loading = false
+	p.Rider = &pb.Rider{Id: p.Id, Name: p.Name, Character: p.Character, Online: p.Online, Team: r.team(len(r.members))}
+	p.trace = nil
 	p.Ready = r.mode != "private" || len(r.members) == 0
 	p.Distance = 0
 	p.Finish = 0
@@ -214,9 +277,26 @@ func (g *game) leave(p *player) {
 		return
 	}
 	p.room = nil
+	if p.Id == r.mate || r.members[0] == p {
+		r.mate = ""
+	}
+	p.trace = nil
 	for j, m := range r.members {
 		if m == p {
-			r.members = append(r.members[:j], r.members[j+1:]...)
+			if (r.kind == teams || r.kind == knockout) && (r.phase == "countdown" || r.phase == "race") {
+				copyRider := proto.Clone(p.Rider).(*pb.Rider)
+				copyRider.Bot = true
+				copyRider.Online = true
+				copyRider.Name = "替补" + fmt.Sprint(p.Slot+1)
+				bot := *p
+				bot.Rider = copyRider
+				bot.sid = 0
+				bot.room = r
+				bot.input = nil
+				r.members[j] = &bot
+			} else {
+				r.members = append(r.members[:j], r.members[j+1:]...)
+			}
 			break
 		}
 	}
@@ -227,6 +307,7 @@ func (g *game) leave(p *player) {
 		}
 		if r.phase == "waiting" || r.phase == "matching" {
 			m.Slot = uint32(i)
+			m.Team = r.team(i)
 			if i == 0 && r.mode == "private" {
 				m.Ready = true
 			}
@@ -239,30 +320,36 @@ func (g *game) leave(p *player) {
 func (r *room) countdown(t int) {
 	r.phase = "countdown"
 	r.start = t + 3*hz
+	r.cutAt = tuning.CutSeconds * hz
 	if r.mode != "practice" {
 		var used [characterCount]bool
 		for _, m := range r.members {
 			used[m.Character] = true
 		}
-		for len(r.members) < 4 {
+		for len(r.members) < r.capacity() {
 			i := len(r.members)
-			skin := i
-			for used[skin] {
+			skin := i % characterCount
+			for attempts := 0; attempts < characterCount && used[skin]; attempts++ {
 				skin = (skin + 1) % characterCount
 			}
 			used[skin] = true
-			r.members = append(r.members, &player{Rider: &pb.Rider{Id: fmt.Sprint("bot", i), Name: []string{"", "彗星", "极光", "光锥"}[i], Bot: true, Online: true, Character: uint32(skin)}})
+			r.members = append(r.members, &player{Rider: &pb.Rider{Id: fmt.Sprint("bot", i), Name: []string{"", "彗星", "极光", "光锥", "飞羽", "流光", "流岚", "星辰"}[i], Bot: true, Online: true, Character: uint32(skin)}})
 		}
 	}
 	for i, m := range r.members {
-		m.Rider = &pb.Rider{Id: m.Id, Name: m.Name, Bot: m.Bot, Online: m.Online, Ready: true, Energy: 3, Slot: uint32(i), Character: m.Character}
+		m.Rider = &pb.Rider{Id: m.Id, Name: m.Name, Bot: m.Bot, Online: m.Online, Ready: true, Team: r.team(i), Armor: uint32(tuning.Shields), Kind: r.kind, Energy: 3, Slot: uint32(i), Character: m.Character}
 		if r.mode != "practice" {
-			m.X = float32(i)*.38 - .57
+			m.X = (float32(i) - float32(r.capacity()-1)/2) * 1.52 / float32(r.capacity())
 		}
 		m.input = nil
 		m.slow = 0
 		m.charge = 0
 		m.skill = ability{}
+		m.buff = powers{}
+		m.trace = nil
+		if !m.Bot && (r.kind == standard || r.kind == timeTrial) {
+			m.record(0)
+		}
 		m.Charges = m.capacity()
 	}
 }
@@ -285,6 +372,7 @@ func (g *game) snapshot(p *player) {
 			t = -t
 		}
 		out.Ms = uint32(max(0, t) * 1000 / hz)
+		r.extras(out, p, t)
 		if r.phase == "result" {
 			out.Riders = r.results
 		} else {
@@ -313,27 +401,21 @@ func (g *game) advance() {
 		case "countdown":
 			if g.tick >= r.start {
 				r.phase = "race"
+				r.launch(g.tick)
 			}
 		case "race":
 			r.step(g.tick)
-			done := true
-			for _, p := range r.members {
-				if p.Finish == 0 {
-					done = false
-				}
-			}
+			done := r.resolve(g.tick)
 			if done {
 				r.phase = "result"
 				for _, rider := range r.standings() {
 					r.results = append(r.results, proto.Clone(rider).(*pb.Rider))
 				}
 				r.start = g.tick
-				if r.mode != "practice" {
-					g.store.save(r.results, r.track)
-				}
+				r.finishGame(g)
 			}
 		}
-		if g.tick%2 == 0 && (r.phase == "race" || g.tick%6 == 0) {
+		if g.tick%2 == 0 && (r.phase == "race" || r.phase == "countdown" || g.tick%6 == 0) {
 			for _, p := range r.members {
 				g.snapshot(p)
 			}

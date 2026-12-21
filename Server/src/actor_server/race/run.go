@@ -30,7 +30,8 @@ func send(sid uint32, msg *pb.S2CRace) {
 func Run() {
 	rules = loadRules()
 	loadTracks()
-	g := &game{rooms: map[string]*room{}, players: map[string]*player{}, sessions: map[uint32]*player{}, store: startStore(), send: send}
+	loadFormats()
+	g := &game{loaded: make(chan loadedReplay, 512), rooms: map[string]*room{}, players: map[string]*player{}, sessions: map[uint32]*player{}, store: startStore(), send: send}
 	var wg sync.WaitGroup
 	common.ServicePrt = &common.ServerInfo{ServerName: "actorSer", ServerId: 1}
 	server := &http.Server{Addr: os.Getenv("NEON_ADDR"), ReadHeaderTimeout: 5 * time.Second}
@@ -61,6 +62,10 @@ func Run() {
 		common.TranspondProtoPack(ptr, "RaceClosed", 1, sid)
 	}
 	mux := http.NewServeMux()
+	mux.HandleFunc("/formats.json", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(tuning)
+	})
 	mux.HandleFunc("/flight.json", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		w.Header().Set("Cache-Control", "no-store")
@@ -93,6 +98,8 @@ func Run() {
 		defer ticker.Stop()
 		for {
 			select {
+			case result := <-g.loaded:
+				g.acceptReplay(result)
 			case e := <-events:
 				g.command(e.sid, e.c)
 			case <-ticker.C:

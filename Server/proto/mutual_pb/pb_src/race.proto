@@ -12,6 +12,8 @@ message C2SRace {
   uint32 seq = 8;
   uint32 character = 9;
   uint32 track = 10;
+  string kind = 11;
+  string rival = 12;
 }
 message Rider {
   string id = 1;
@@ -41,9 +43,34 @@ message Rider {
   uint32 shockMs = 25;
   bool passive = 26;
   uint32 perfectCount = 27;
-  uint32 track = 28; // history
+  uint32 track = 28;
+  uint32 team = 29;
+  int32 lane = 30;
+  uint32 armor = 31;
+  uint32 meter = 32;
+  uint32 ultMs = 33;
+  bool spent = 34;
+  string item = 35;
+  string buff = 36;
+  uint32 out = 37;
+  uint32 near = 38;
+  uint32 points = 39;
+  string kind = 40;
+  uint32 shieldMs = 41;
+  uint32 hitMs = 42;
+  uint32 streak = 43; // history
 }
-message Wake { float x = 1; float y = 2; float distance = 3; string owner = 4; }
+message Wake { float x = 1; float y = 2; float distance = 3; string owner = 4; int32 lane = 5; }
+message Feature {
+  string type = 1;
+  float distance = 2;
+  float x = 3;
+  float y = 4;
+  float width = 5;
+  float height = 6;
+  string owner = 7;
+  int32 lane = 8;
+}
 message S2CRace {
   string phase = 1;
   string id = 2;
@@ -59,6 +86,12 @@ message S2CRace {
   bool persistent = 12;
   uint32 character = 13;
   uint32 track = 14;
+  string kind = 15;
+  uint32 nextCut = 16;
+  repeated Feature features = 17;
+  Rider ghost = 18;
+  string verdict = 19;
+  uint32 tick = 20;
 }
 
 

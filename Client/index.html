@@ -78,7 +78,7 @@ kbd.long{width:4.28em;letter-spacing:.11em}
 .active #boost{background:#feb338;color:#1b0b37}
 @media(pointer:coarse){#boost{display:grid}}
 @media(max-width:970px) and (min-aspect-ratio:1/1){.help{font-size:10px;gap:.62em}.dial{font-size:10px}.help .drag:last-of-type{display:none}.help i:last-of-type{display:none}}
-</style><link rel="stylesheet" href="./race.css"><link rel="stylesheet" href="./skills.css"><link rel="stylesheet" href="./tracks.css"></head>
+</style><link rel="stylesheet" href="./race.css"><link rel="stylesheet" href="./skills.css"><link rel="stylesheet" href="./tracks.css"><link rel="stylesheet" href="./formats.css"></head>
 <body>
 <img id="sky" alt="" draggable="false" src="./horizon.webp">
 <canvas id="game" aria-label="霓虹夜航，使用 WASD、方向键或拖动控制飞行员，按住空格加速，右键拖动环视"></canvas>
@@ -99,7 +99,7 @@ kbd.long{width:4.28em;letter-spacing:.11em}
 <div id="err" hidden>请使用支持 WebGL 2 的浏览器，并开启硬件加速后重新打开。</div>
 <section id="menu"><main id="panel"><header></header><div id="screen">连接航站中…</div></main></section>
 <section id="raceHud">
-<div id="rank"></div><div id="cells"><i><b></b></i><i><b></b></i><i><b></b></i></div><div id="target"></div><div id="count"></div><div id="effect"></div>
+<div id="formatInfo"></div><div id="alert"></div><button id="action" hidden></button><button id="ultimate" hidden></button><div id="rank"></div><div id="cells"><i><b></b></i><i><b></b></i><i><b></b></i></div><div id="target"></div><div id="count"></div><div id="effect"></div>
 <div id="abilityStatus"></div><button id="skill" type="button"><i></i><strong></strong><em></em><label></label></button><button id="exit">退出</button></section>
 <div id="toast" hidden></div>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js","three/addons/utils/BufferGeometryUtils.js":"./vendor/BufferGeometryUtils.js","three/addons/geometries/RoundedBoxGeometry.js":"./vendor/RoundedBoxGeometry.js"}}</script>

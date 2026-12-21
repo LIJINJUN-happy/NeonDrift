@@ -33,6 +33,8 @@ type C2SRace struct {
 	Seq           uint32                 `protobuf:"varint,8,opt,name=seq,proto3" json:"seq,omitempty"`
 	Character     uint32                 `protobuf:"varint,9,opt,name=character,proto3" json:"character,omitempty"`
 	Track         uint32                 `protobuf:"varint,10,opt,name=track,proto3" json:"track,omitempty"`
+	Kind          string                 `protobuf:"bytes,11,opt,name=kind,proto3" json:"kind,omitempty"`
+	Rival         string                 `protobuf:"bytes,12,opt,name=rival,proto3" json:"rival,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -137,6 +139,20 @@ func (x *C2SRace) GetTrack() uint32 {
 	return 0
 }
 
+func (x *C2SRace) GetKind() string {
+	if x != nil {
+		return x.Kind
+	}
+	return ""
+}
+
+func (x *C2SRace) GetRival() string {
+	if x != nil {
+		return x.Rival
+	}
+	return ""
+}
+
 type Rider struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -166,7 +182,22 @@ type Rider struct {
 	ShockMs       uint32                 `protobuf:"varint,25,opt,name=shockMs,proto3" json:"shockMs,omitempty"`
 	Passive       bool                   `protobuf:"varint,26,opt,name=passive,proto3" json:"passive,omitempty"`
 	PerfectCount  uint32                 `protobuf:"varint,27,opt,name=perfectCount,proto3" json:"perfectCount,omitempty"`
-	Track         uint32                 `protobuf:"varint,28,opt,name=track,proto3" json:"track,omitempty"` // history
+	Track         uint32                 `protobuf:"varint,28,opt,name=track,proto3" json:"track,omitempty"`
+	Team          uint32                 `protobuf:"varint,29,opt,name=team,proto3" json:"team,omitempty"`
+	Lane          int32                  `protobuf:"varint,30,opt,name=lane,proto3" json:"lane,omitempty"`
+	Armor         uint32                 `protobuf:"varint,31,opt,name=armor,proto3" json:"armor,omitempty"`
+	Meter         uint32                 `protobuf:"varint,32,opt,name=meter,proto3" json:"meter,omitempty"`
+	UltMs         uint32                 `protobuf:"varint,33,opt,name=ultMs,proto3" json:"ultMs,omitempty"`
+	Spent         bool                   `protobuf:"varint,34,opt,name=spent,proto3" json:"spent,omitempty"`
+	Item          string                 `protobuf:"bytes,35,opt,name=item,proto3" json:"item,omitempty"`
+	Buff          string                 `protobuf:"bytes,36,opt,name=buff,proto3" json:"buff,omitempty"`
+	Out           uint32                 `protobuf:"varint,37,opt,name=out,proto3" json:"out,omitempty"`
+	Near          uint32                 `protobuf:"varint,38,opt,name=near,proto3" json:"near,omitempty"`
+	Points        uint32                 `protobuf:"varint,39,opt,name=points,proto3" json:"points,omitempty"`
+	Kind          string                 `protobuf:"bytes,40,opt,name=kind,proto3" json:"kind,omitempty"`
+	ShieldMs      uint32                 `protobuf:"varint,41,opt,name=shieldMs,proto3" json:"shieldMs,omitempty"`
+	HitMs         uint32                 `protobuf:"varint,42,opt,name=hitMs,proto3" json:"hitMs,omitempty"`
+	Streak        uint32                 `protobuf:"varint,43,opt,name=streak,proto3" json:"streak,omitempty"` // history
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -397,12 +428,118 @@ func (x *Rider) GetTrack() uint32 {
 	return 0
 }
 
+func (x *Rider) GetTeam() uint32 {
+	if x != nil {
+		return x.Team
+	}
+	return 0
+}
+
+func (x *Rider) GetLane() int32 {
+	if x != nil {
+		return x.Lane
+	}
+	return 0
+}
+
+func (x *Rider) GetArmor() uint32 {
+	if x != nil {
+		return x.Armor
+	}
+	return 0
+}
+
+func (x *Rider) GetMeter() uint32 {
+	if x != nil {
+		return x.Meter
+	}
+	return 0
+}
+
+func (x *Rider) GetUltMs() uint32 {
+	if x != nil {
+		return x.UltMs
+	}
+	return 0
+}
+
+func (x *Rider) GetSpent() bool {
+	if x != nil {
+		return x.Spent
+	}
+	return false
+}
+
+func (x *Rider) GetItem() string {
+	if x != nil {
+		return x.Item
+	}
+	return ""
+}
+
+func (x *Rider) GetBuff() string {
+	if x != nil {
+		return x.Buff
+	}
+	return ""
+}
+
+func (x *Rider) GetOut() uint32 {
+	if x != nil {
+		return x.Out
+	}
+	return 0
+}
+
+func (x *Rider) GetNear() uint32 {
+	if x != nil {
+		return x.Near
+	}
+	return 0
+}
+
+func (x *Rider) GetPoints() uint32 {
+	if x != nil {
+		return x.Points
+	}
+	return 0
+}
+
+func (x *Rider) GetKind() string {
+	if x != nil {
+		return x.Kind
+	}
+	return ""
+}
+
+func (x *Rider) GetShieldMs() uint32 {
+	if x != nil {
+		return x.ShieldMs
+	}
+	return 0
+}
+
+func (x *Rider) GetHitMs() uint32 {
+	if x != nil {
+		return x.HitMs
+	}
+	return 0
+}
+
+func (x *Rider) GetStreak() uint32 {
+	if x != nil {
+		return x.Streak
+	}
+	return 0
+}
+
 type Wake struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	X             float32                `protobuf:"fixed32,1,opt,name=x,proto3" json:"x,omitempty"`
 	Y             float32                `protobuf:"fixed32,2,opt,name=y,proto3" json:"y,omitempty"`
 	Distance      float32                `protobuf:"fixed32,3,opt,name=distance,proto3" json:"distance,omitempty"`
 	Owner         string                 `protobuf:"bytes,4,opt,name=owner,proto3" json:"owner,omitempty"`
+	Lane          int32                  `protobuf:"varint,5,opt,name=lane,proto3" json:"lane,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -465,6 +602,113 @@ func (x *Wake) GetOwner() string {
 	return ""
 }
 
+func (x *Wake) GetLane() int32 {
+	if x != nil {
+		return x.Lane
+	}
+	return 0
+}
+
+type Feature struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Type          string                 `protobuf:"bytes,1,opt,name=type,proto3" json:"type,omitempty"`
+	Distance      float32                `protobuf:"fixed32,2,opt,name=distance,proto3" json:"distance,omitempty"`
+	X             float32                `protobuf:"fixed32,3,opt,name=x,proto3" json:"x,omitempty"`
+	Y             float32                `protobuf:"fixed32,4,opt,name=y,proto3" json:"y,omitempty"`
+	Width         float32                `protobuf:"fixed32,5,opt,name=width,proto3" json:"width,omitempty"`
+	Height        float32                `protobuf:"fixed32,6,opt,name=height,proto3" json:"height,omitempty"`
+	Owner         string                 `protobuf:"bytes,7,opt,name=owner,proto3" json:"owner,omitempty"`
+	Lane          int32                  `protobuf:"varint,8,opt,name=lane,proto3" json:"lane,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Feature) Reset() {
+	*x = Feature{}
+	mi := &file_proto_mutual_pb_pb_src_race_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Feature) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Feature) ProtoMessage() {}
+
+func (x *Feature) ProtoReflect() protoreflect.Message {
+	mi := &file_proto_mutual_pb_pb_src_race_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Feature.ProtoReflect.Descriptor instead.
+func (*Feature) Descriptor() ([]byte, []int) {
+	return file_proto_mutual_pb_pb_src_race_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *Feature) GetType() string {
+	if x != nil {
+		return x.Type
+	}
+	return ""
+}
+
+func (x *Feature) GetDistance() float32 {
+	if x != nil {
+		return x.Distance
+	}
+	return 0
+}
+
+func (x *Feature) GetX() float32 {
+	if x != nil {
+		return x.X
+	}
+	return 0
+}
+
+func (x *Feature) GetY() float32 {
+	if x != nil {
+		return x.Y
+	}
+	return 0
+}
+
+func (x *Feature) GetWidth() float32 {
+	if x != nil {
+		return x.Width
+	}
+	return 0
+}
+
+func (x *Feature) GetHeight() float32 {
+	if x != nil {
+		return x.Height
+	}
+	return 0
+}
+
+func (x *Feature) GetOwner() string {
+	if x != nil {
+		return x.Owner
+	}
+	return ""
+}
+
+func (x *Feature) GetLane() int32 {
+	if x != nil {
+		return x.Lane
+	}
+	return 0
+}
+
 type S2CRace struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Phase         string                 `protobuf:"bytes,1,opt,name=phase,proto3" json:"phase,omitempty"`
@@ -481,13 +725,19 @@ type S2CRace struct {
 	Persistent    bool                   `protobuf:"varint,12,opt,name=persistent,proto3" json:"persistent,omitempty"`
 	Character     uint32                 `protobuf:"varint,13,opt,name=character,proto3" json:"character,omitempty"`
 	Track         uint32                 `protobuf:"varint,14,opt,name=track,proto3" json:"track,omitempty"`
+	Kind          string                 `protobuf:"bytes,15,opt,name=kind,proto3" json:"kind,omitempty"`
+	NextCut       uint32                 `protobuf:"varint,16,opt,name=nextCut,proto3" json:"nextCut,omitempty"`
+	Features      []*Feature             `protobuf:"bytes,17,rep,name=features,proto3" json:"features,omitempty"`
+	Ghost         *Rider                 `protobuf:"bytes,18,opt,name=ghost,proto3" json:"ghost,omitempty"`
+	Verdict       string                 `protobuf:"bytes,19,opt,name=verdict,proto3" json:"verdict,omitempty"`
+	Tick          uint32                 `protobuf:"varint,20,opt,name=tick,proto3" json:"tick,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *S2CRace) Reset() {
 	*x = S2CRace{}
-	mi := &file_proto_mutual_pb_pb_src_race_proto_msgTypes[3]
+	mi := &file_proto_mutual_pb_pb_src_race_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -499,7 +749,7 @@ func (x *S2CRace) String() string {
 func (*S2CRace) ProtoMessage() {}
 
 func (x *S2CRace) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_mutual_pb_pb_src_race_proto_msgTypes[3]
+	mi := &file_proto_mutual_pb_pb_src_race_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -512,7 +762,7 @@ func (x *S2CRace) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use S2CRace.ProtoReflect.Descriptor instead.
 func (*S2CRace) Descriptor() ([]byte, []int) {
-	return file_proto_mutual_pb_pb_src_race_proto_rawDescGZIP(), []int{3}
+	return file_proto_mutual_pb_pb_src_race_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *S2CRace) GetPhase() string {
@@ -613,11 +863,53 @@ func (x *S2CRace) GetTrack() uint32 {
 	return 0
 }
 
+func (x *S2CRace) GetKind() string {
+	if x != nil {
+		return x.Kind
+	}
+	return ""
+}
+
+func (x *S2CRace) GetNextCut() uint32 {
+	if x != nil {
+		return x.NextCut
+	}
+	return 0
+}
+
+func (x *S2CRace) GetFeatures() []*Feature {
+	if x != nil {
+		return x.Features
+	}
+	return nil
+}
+
+func (x *S2CRace) GetGhost() *Rider {
+	if x != nil {
+		return x.Ghost
+	}
+	return nil
+}
+
+func (x *S2CRace) GetVerdict() string {
+	if x != nil {
+		return x.Verdict
+	}
+	return ""
+}
+
+func (x *S2CRace) GetTick() uint32 {
+	if x != nil {
+		return x.Tick
+	}
+	return 0
+}
+
 var File_proto_mutual_pb_pb_src_race_proto protoreflect.FileDescriptor
 
 const file_proto_mutual_pb_pb_src_race_proto_rawDesc = "" +
 	"\n" +
-	"!proto/mutual_pb/pb_src/race.proto\x12\x04neon\"\xcd\x01\n" +
+	"!proto/mutual_pb/pb_src/race.proto\x12\x04neon\"\xf7\x01\n" +
 	"\aC2SRace\x12\x0e\n" +
 	"\x02op\x18\x01 \x01(\tR\x02op\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x14\n" +
@@ -629,7 +921,9 @@ const file_proto_mutual_pb_pb_src_race_proto_rawDesc = "" +
 	"\x03seq\x18\b \x01(\rR\x03seq\x12\x1c\n" +
 	"\tcharacter\x18\t \x01(\rR\tcharacter\x12\x14\n" +
 	"\x05track\x18\n" +
-	" \x01(\rR\x05track\"\x83\x05\n" +
+	" \x01(\rR\x05track\x12\x12\n" +
+	"\x04kind\x18\v \x01(\tR\x04kind\x12\x14\n" +
+	"\x05rival\x18\f \x01(\tR\x05rival\"\xc7\a\n" +
 	"\x05Rider\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x10\n" +
@@ -661,12 +955,37 @@ const file_proto_mutual_pb_pb_src_race_proto_rawDesc = "" +
 	"\ashockMs\x18\x19 \x01(\rR\ashockMs\x12\x18\n" +
 	"\apassive\x18\x1a \x01(\bR\apassive\x12\"\n" +
 	"\fperfectCount\x18\x1b \x01(\rR\fperfectCount\x12\x14\n" +
-	"\x05track\x18\x1c \x01(\rR\x05track\"T\n" +
+	"\x05track\x18\x1c \x01(\rR\x05track\x12\x12\n" +
+	"\x04team\x18\x1d \x01(\rR\x04team\x12\x12\n" +
+	"\x04lane\x18\x1e \x01(\x05R\x04lane\x12\x14\n" +
+	"\x05armor\x18\x1f \x01(\rR\x05armor\x12\x14\n" +
+	"\x05meter\x18  \x01(\rR\x05meter\x12\x14\n" +
+	"\x05ultMs\x18! \x01(\rR\x05ultMs\x12\x14\n" +
+	"\x05spent\x18\" \x01(\bR\x05spent\x12\x12\n" +
+	"\x04item\x18# \x01(\tR\x04item\x12\x12\n" +
+	"\x04buff\x18$ \x01(\tR\x04buff\x12\x10\n" +
+	"\x03out\x18% \x01(\rR\x03out\x12\x12\n" +
+	"\x04near\x18& \x01(\rR\x04near\x12\x16\n" +
+	"\x06points\x18' \x01(\rR\x06points\x12\x12\n" +
+	"\x04kind\x18( \x01(\tR\x04kind\x12\x1a\n" +
+	"\bshieldMs\x18) \x01(\rR\bshieldMs\x12\x14\n" +
+	"\x05hitMs\x18* \x01(\rR\x05hitMs\x12\x16\n" +
+	"\x06streak\x18+ \x01(\rR\x06streak\"h\n" +
 	"\x04Wake\x12\f\n" +
 	"\x01x\x18\x01 \x01(\x02R\x01x\x12\f\n" +
 	"\x01y\x18\x02 \x01(\x02R\x01y\x12\x1a\n" +
 	"\bdistance\x18\x03 \x01(\x02R\bdistance\x12\x14\n" +
-	"\x05owner\x18\x04 \x01(\tR\x05owner\"\xe9\x02\n" +
+	"\x05owner\x18\x04 \x01(\tR\x05owner\x12\x12\n" +
+	"\x04lane\x18\x05 \x01(\x05R\x04lane\"\xad\x01\n" +
+	"\aFeature\x12\x12\n" +
+	"\x04type\x18\x01 \x01(\tR\x04type\x12\x1a\n" +
+	"\bdistance\x18\x02 \x01(\x02R\bdistance\x12\f\n" +
+	"\x01x\x18\x03 \x01(\x02R\x01x\x12\f\n" +
+	"\x01y\x18\x04 \x01(\x02R\x01y\x12\x14\n" +
+	"\x05width\x18\x05 \x01(\x02R\x05width\x12\x16\n" +
+	"\x06height\x18\x06 \x01(\x02R\x06height\x12\x14\n" +
+	"\x05owner\x18\a \x01(\tR\x05owner\x12\x12\n" +
+	"\x04lane\x18\b \x01(\x05R\x04lane\"\x93\x04\n" +
 	"\aS2CRace\x12\x14\n" +
 	"\x05phase\x18\x01 \x01(\tR\x05phase\x12\x0e\n" +
 	"\x02id\x18\x02 \x01(\tR\x02id\x12\x14\n" +
@@ -685,7 +1004,13 @@ const file_proto_mutual_pb_pb_src_race_proto_rawDesc = "" +
 	"persistent\x18\f \x01(\bR\n" +
 	"persistent\x12\x1c\n" +
 	"\tcharacter\x18\r \x01(\rR\tcharacter\x12\x14\n" +
-	"\x05track\x18\x0e \x01(\rR\x05trackB\x1cZ\x1amixture/proto/mutual_pb/pbb\x06proto3"
+	"\x05track\x18\x0e \x01(\rR\x05track\x12\x12\n" +
+	"\x04kind\x18\x0f \x01(\tR\x04kind\x12\x18\n" +
+	"\anextCut\x18\x10 \x01(\rR\anextCut\x12)\n" +
+	"\bfeatures\x18\x11 \x03(\v2\r.neon.FeatureR\bfeatures\x12!\n" +
+	"\x05ghost\x18\x12 \x01(\v2\v.neon.RiderR\x05ghost\x12\x18\n" +
+	"\averdict\x18\x13 \x01(\tR\averdict\x12\x12\n" +
+	"\x04tick\x18\x14 \x01(\rR\x04tickB\x1cZ\x1amixture/proto/mutual_pb/pbb\x06proto3"
 
 var (
 	file_proto_mutual_pb_pb_src_race_proto_rawDescOnce sync.Once
@@ -699,22 +1024,25 @@ func file_proto_mutual_pb_pb_src_race_proto_rawDescGZIP() []byte {
 	return file_proto_mutual_pb_pb_src_race_proto_rawDescData
 }
 
-var file_proto_mutual_pb_pb_src_race_proto_msgTypes = make([]protoimpl.MessageInfo, 4)
+var file_proto_mutual_pb_pb_src_race_proto_msgTypes = make([]protoimpl.MessageInfo, 5)
 var file_proto_mutual_pb_pb_src_race_proto_goTypes = []any{
 	(*C2SRace)(nil), // 0: neon.C2SRace
 	(*Rider)(nil),   // 1: neon.Rider
 	(*Wake)(nil),    // 2: neon.Wake
-	(*S2CRace)(nil), // 3: neon.S2CRace
+	(*Feature)(nil), // 3: neon.Feature
+	(*S2CRace)(nil), // 4: neon.S2CRace
 }
 var file_proto_mutual_pb_pb_src_race_proto_depIdxs = []int32{
 	1, // 0: neon.S2CRace.riders:type_name -> neon.Rider
 	2, // 1: neon.S2CRace.wakes:type_name -> neon.Wake
 	1, // 2: neon.S2CRace.records:type_name -> neon.Rider
-	3, // [3:3] is the sub-list for method output_type
-	3, // [3:3] is the sub-list for method input_type
-	3, // [3:3] is the sub-list for extension type_name
-	3, // [3:3] is the sub-list for extension extendee
-	0, // [0:3] is the sub-list for field type_name
+	3, // 3: neon.S2CRace.features:type_name -> neon.Feature
+	1, // 4: neon.S2CRace.ghost:type_name -> neon.Rider
+	5, // [5:5] is the sub-list for method output_type
+	5, // [5:5] is the sub-list for method input_type
+	5, // [5:5] is the sub-list for extension type_name
+	5, // [5:5] is the sub-list for extension extendee
+	0, // [0:5] is the sub-list for field type_name
 }
 
 func init() { file_proto_mutual_pb_pb_src_race_proto_init() }
@@ -728,7 +1056,7 @@ func file_proto_mutual_pb_pb_src_race_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_proto_mutual_pb_pb_src_race_proto_rawDesc), len(file_proto_mutual_pb_pb_src_race_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   4,
+			NumMessages:   5,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

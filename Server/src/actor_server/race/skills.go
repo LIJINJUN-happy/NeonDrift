@@ -92,11 +92,13 @@ func (p *player) beginSkill(elapsed int) bool {
 // Calculate shock from the same pre-move positions, after all immunity activations.
 func (r *room) shockwave(source *player) {
 	for _, p := range r.members {
-		if p == source || p.Finish != 0 || p.using(nova) {
+		if p == source || allied(p, source) || p.Out != 0 || p.Finish != 0 || p.immune() {
 			continue
 		}
 		if sq(p.Distance-source.Distance)+sq((p.X-source.X)*flightX)+sq((p.Y-source.Y)*flightY) <= sq(rules.Bastion.Radius) {
-			p.skill.shock = ticks(rules.Bastion.SlowSeconds)
+			if !p.guard() {
+				p.skill.shock = ticks(rules.Bastion.SlowSeconds)
+			}
 		}
 	}
 }
@@ -157,6 +159,7 @@ func (p *player) gate(t int, reward gateReward, perfect bool) {
 	amount := reward.Energy
 	label := "穿环"
 	if perfect {
+		p.earn(3)
 		p.Combo++
 		p.PerfectCount++
 		amount = reward.Perfect
@@ -165,6 +168,7 @@ func (p *player) gate(t int, reward gateReward, perfect bool) {
 	} else {
 		p.Combo = 0
 	}
+	p.earn(3)
 	p.skill.streak++
 	if p.Character == pulse && p.skill.streak%rules.Pulse.Every == 0 {
 		amount += rules.Pulse.Reward
@@ -176,7 +180,7 @@ func (p *player) gate(t int, reward gateReward, perfect bool) {
 func (p *player) miss(t int) {
 	p.Combo = 0
 	p.skill.streak = 0
-	if p.using(nova) {
+	if p.immune() {
 		p.effect("跃迁 · 免疫", t)
 		return
 	}

@@ -61,12 +61,14 @@ func startStore() *storage {
 	}()
 	return s
 }
-func (s *storage) enqueue(job func(context.Context, *mongo.Database) error) {
+func (s *storage) enqueue(job func(context.Context, *mongo.Database) error) bool {
 	select {
 	case s.jobs <- job:
+		return true
 	default:
 		s.online.Store(false)
 		log.Print("MongoDB queue full")
+		return false
 	}
 }
 func (s *storage) profile(id, name string, character uint32) {

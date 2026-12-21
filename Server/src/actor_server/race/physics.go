@@ -27,6 +27,9 @@ const (
 )
 
 type player struct {
+	buff    powers
+	trace   []sample
+	loading bool
 	*pb.Rider
 	sid                        uint32
 	room                       *room
@@ -41,12 +44,17 @@ type wake struct {
 	taken map[string]bool
 }
 type room struct {
-	track                   uint32
-	code, mode, phase, next string
-	start                   int
-	members                 []*player
-	wakes                   []*wake
-	results                 []*pb.Rider
+	kind, verdict, rival, mate string
+	replay                     *replay
+	cutAt                      int
+	mines                      []bomb
+	missiles                   []seeker
+	track                      uint32
+	code, mode, phase, next    string
+	start                      int
+	members                    []*player
+	wakes                      []*wake
+	results                    []*pb.Rider
 }
 
 func clamp(v float32) float32            { return min(float32(1), max(float32(-1), v)) }
@@ -80,9 +88,22 @@ func (r *room) step(t int) {
 		}
 	}
 	r.wakes = live
+	if r.kind != "" {
+		for _, p := range r.members {
+			if p.Finish == 0 && p.Out == 0 {
+				r.startPowers(p, t)
+			}
+		}
+		for _, p := range r.members {
+			if p.Finish == 0 && p.Out == 0 {
+				r.act(p, t)
+			}
+		}
+	}
+	r.incoming(t)
 	var waves []*player
 	for _, p := range r.members {
-		if p.Finish != 0 {
+		if p.Finish != 0 || p.Out != 0 {
 			continue
 		}
 		if t >= p.effectEnd {
@@ -97,17 +118,39 @@ func (r *room) step(t int) {
 				target = small
 				aimY = -y
 			}
+			if r.kind == items && p.Item == "" && int(p.Distance)%interval < 48 {
+				target = r.box(i-1).X / flightX
+				aimY = 0
+			}
 			c = &pb.C2SRace{X: clamp((target - p.X) * 3), Y: clamp((aimY - p.Y) * 3), Fire: p.Energy > .05 && (elapsed+int(p.Slot)*23)%126 < 85}
 		} else if c == nil || t-p.lastInput > 12 {
 			c = &pb.C2SRace{}
 		}
 		p.control = c
+		wasBoosting := p.Boost
 		p.Seq = c.Seq
 		cast := p.beginSkill(elapsed)
+		if cast && p.Team != 0 {
+			for _, q := range r.members {
+				if q == p || !allied(q, p) || q.Finish != 0 {
+					continue
+				}
+				switch p.Character {
+				case pulse:
+					q.Energy = min(3, q.Energy+.5)
+					q.effect("队友脉冲 +0.5", t)
+				case bastion:
+					q.buff.shield = max(q.buff.shield, 2*hz)
+					q.effect("队友护盾", t)
+				}
+			}
+		}
 		if cast && p.Character == bastion {
 			waves = append(waves, p)
 		}
-		if p.using(ember) {
+		if p.buff.emp > 0 {
+			p.charge = 0
+		} else if p.using(ember) || p.buff.ultimate > 0 && p.Character == pulse {
 			p.charge = 15
 		} else if c.Fire && p.Energy > 0 {
 			p.charge++
@@ -115,8 +158,8 @@ func (r *room) step(t int) {
 			p.charge = 0
 		}
 		p.Boost = p.charge > 14
-		if p.charge == 15 && (!p.using(ember) || cast) {
-			r.wakes = append(r.wakes, &wake{&pb.Wake{X: p.X, Y: p.Y, Distance: p.Distance, Owner: p.Id}, t + 24, map[string]bool{}})
+		if p.Boost && (!wasBoosting || cast && p.Character == ember) {
+			r.wakes = append(r.wakes, &wake{&pb.Wake{X: p.X, Y: p.Y, Distance: p.Distance, Owner: p.Id, Lane: p.Lane}, t + 24, map[string]bool{}})
 		}
 	}
 	for _, source := range waves {
@@ -124,13 +167,13 @@ func (r *room) step(t int) {
 	}
 	// Spawn every wake before moving anyone, independent of slot order.
 	for _, p := range r.members {
-		if p.Finish != 0 {
+		if p.Finish != 0 || p.Out != 0 {
 			continue
 		}
 		i := int(p.Distance)/interval + 1
 		wide, y, small := r.center(i)
 		c := p.control
-		if p.using(ember) {
+		if p.using(ember) || p.buff.ultimate > 0 && p.Character == pulse {
 			p.Thrust = 1
 		} else if p.Boost {
 			// Ease out over the last 0.65 s. Limit the rise if a gate
@@ -151,6 +194,9 @@ func (r *room) step(t int) {
 		}
 		p.Speed = 86 + (rules.BoostSpeed[p.Character]-86)*p.Thrust
 		agility, inertia, sx, sy := p.flightModifiers()
+		if r.kind != "" {
+			r.speed(p, t)
+		}
 		factor := (1 + boostSteering*p.Thrust) * agility
 		oldX, oldY, old := p.X, p.Y, p.Distance
 		p.X, p.Dx = steerAxis(p.X, p.Dx, clamp(c.X)*lateralSpeed*factor, inertia)
@@ -158,23 +204,32 @@ func (r *room) step(t int) {
 		p.X = clamp(p.X + sx)
 		p.Y = clamp(p.Y + sy)
 		p.Distance += p.Speed / hz
+		if r.kind != "" {
+			r.crossings(p, t, old, oldX, oldY)
+		}
 		// Interpolate lateral coordinates at the crossing to avoid frame-dependent hits.
 		hit := func(d, x, y, radius float32) bool {
 			f := (d - old) / (p.Distance - old)
 			return sq((oldX+(p.X-oldX)*f-x)*flightX)+sq((oldY+(p.Y-oldY)*f-y)*flightY) <= sq(radius)
 		}
 		for _, w := range r.wakes {
-			if w.Owner != p.Id && !w.taken[p.Id] && old <= w.Distance && p.Distance >= w.Distance && hit(w.Distance, w.X, w.Y, 4) {
+			if w.Lane == p.Lane && w.Owner != p.Id && !w.taken[p.Id] && old <= w.Distance && p.Distance >= w.Distance && hit(w.Distance, w.X, w.Y, 4) {
 				w.taken[p.Id] = true
 				gain := rules.Gates.Wake
 				if p.Character == nova {
 					gain = rules.Nova.Wake
 				}
+				for _, q := range r.members {
+					if q.Id == w.Owner && allied(q, p) {
+						gain *= 2
+					}
+				}
+				p.earn(5)
 				p.Energy = min(3, p.Energy+gain)
 				p.effect(fmt.Sprintf("尾流 +%g", gain), t)
 			}
 		}
-		if p.Distance >= finish {
+		if !r.endless() && p.Distance >= finish {
 			p.Finish = uint32(math.Round((float64(elapsed-1) + float64((finish-old)/(p.Distance-old))) * 1000 / hz))
 			p.Distance = finish
 			p.Speed = 0
@@ -195,6 +250,10 @@ func (r *room) step(t int) {
 			p.Passive = false
 		}
 		p.syncAbility()
+		p.updatePowers()
+		if !p.Bot && (r.kind == standard || r.kind == timeTrial) && (elapsed%3 == 0 || p.Finish != 0) {
+			p.record(elapsed)
+		}
 	}
 }
 func (r *room) standings() []*pb.Rider {
@@ -204,6 +263,9 @@ func (r *room) standings() []*pb.Rider {
 	}
 	sort.SliceStable(list, func(i, j int) bool {
 		a, b := list[i], list[j]
+		if a.Out != b.Out {
+			return a.Out < b.Out
+		}
 		if a.Distance == b.Distance {
 			return a.Finish < b.Finish
 		}

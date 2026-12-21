@@ -1,3 +1,14 @@
+import {
+  formats,
+  formatMenu,
+  team,
+  color,
+  extraHud,
+  bindActions,
+  infinite,
+  ults,
+  ultTips,
+} from './formats.js'
 import { tracks, gateAt, trackLabel, trackPicker } from './tracks.js'
 import { skillCard, skillHud, gateHelp } from './skills.js'
 import { characters } from './characters.js'
@@ -7,7 +18,17 @@ const screen = $('screen'),
   cells = document.querySelectorAll('#cells b')
 document.querySelector('#panel header').innerHTML =
   document.querySelector('.brand').innerHTML
-export const colors = ['#60faff', '#ff497b', '#ffbd47', '#ad86ff']
+export const colors = [
+  '#60faff',
+  '#ff497b',
+  '#ffbd47',
+  '#ad86ff',
+  '#9fff53',
+  '#ffe0d6',
+  '#78a7ff',
+  '#ff873f',
+  '#afedff',
+]
 const esc = (s) =>
   s.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
 const fmt = (t) =>
@@ -47,6 +68,8 @@ function identity() {
   const character = Number(localStorage.getItem('pilot:' + token))
   return { name, token, character: characters[character] ? character : 0 }
 }
+let kind = 'classic'
+bindActions(race, send)
 let pending = null
 function toast(msg) {
   clearTimeout(timer)
@@ -107,8 +130,12 @@ function connect() {
       toast(s.error)
       return
     }
-    if (['board', 'history'].includes(s.phase)) {
-      if (race.state?.phase === 'lobby') {
+    if (['board', 'history', 'survivalBoard', 'ghostBoard'].includes(s.phase)) {
+      if (
+        race.state?.phase === 'lobby' &&
+        (s.phase !== 'ghostBoard' ||
+          (page === 'ghostBoard' && s.track === race.practiceTrack))
+      ) {
         page = s.phase
         render(s)
       }
@@ -121,6 +148,7 @@ function connect() {
       localStorage.neonName = name
     }
     if (s.phase !== race.state?.phase || s.room !== race.state?.room) {
+      if (s.kind && s.room && s.mode !== 'practice') kind = s.kind
       page = s.phase
       race.history = []
       race.acknowledged = null
@@ -140,6 +168,7 @@ function connect() {
     race.state = s
     race.received = performance.now()
     race.me = s.riders.find((p) => p.id === s.id)
+    race.view = race.me?.out ? s.riders[0] : race.me
     race.active = ['countdown', 'race'].includes(s.phase)
     document.body.classList.toggle('flying', race.active)
     if (race.active) {
@@ -147,7 +176,19 @@ function connect() {
       if (consumed) race.acknowledged = consumed
       race.history = race.history.filter((h) => h.seq > race.me.seq)
       hud(s)
-    } else if (!['join', 'board', 'history', 'routes'].includes(page)) render(s)
+    } else if (
+      ![
+        'join',
+        'board',
+        'history',
+        'survivalBoard',
+        'ghostBoard',
+        'routes',
+        'formats',
+        'help',
+      ].includes(page)
+    )
+      render(s)
   }
 }
 setInterval(() => {
@@ -158,7 +199,12 @@ export function cast(x, y) {
     send('skill', { x, y })
 }
 export function input(x, y, fire) {
-  if (race.state?.phase !== 'race' || race.me.finish || ws?.readyState !== 1)
+  if (
+    !['race', 'countdown'].includes(race.state?.phase) ||
+    race.me.finish ||
+    race.me.out ||
+    ws?.readyState !== 1
+  )
     return
   const c = { x, y, fire, seq: ++seq, at: performance.now() }
   race.history.push(c)
@@ -166,10 +212,10 @@ export function input(x, y, fire) {
   send('input', c)
 }
 function hud(s) {
-  const p = race.me,
+  const p = race.view,
     rank = s.riders.indexOf(p) + 1
   $('rank').innerHTML =
-    `<b>P${rank}</b> / ${s.riders.length}　LAP ${Math.min(3, 1 + Math.floor(p.distance / 2400))}/3<small>${fmt(p.finish || s.ms)}　${esc(p.name)}</small><div class="circuit" style="color:${tracks[s.track].accent}">${tracks[s.track].name}</div>`
+    `<b>P${rank}</b> / ${s.riders.length}　${infinite(s) ? formats[s.kind][0] : 'LAP ' + Math.min(3, 1 + Math.floor(p.distance / 2400)) + '/3'}<small>${fmt(p.finish || s.ms)}　${esc(p.name)}</small><div class="circuit" style="color:${tracks[s.track].accent}">${tracks[s.track].name}</div>`
   $('count').textContent =
     s.phase === 'countdown'
       ? Math.ceil(s.ms / 1000)
@@ -181,6 +227,7 @@ function hud(s) {
   $('effect').textContent = p.finish ? '等待其他飞行员冲线' : p.effect
 
   skillHud(p, s.phase)
+  extraHud(s, race.me, p)
   document
     .getElementById('effect')
     .classList.toggle('perfect', p.effect.startsWith('PERFECT'))
@@ -200,16 +247,33 @@ const targetHud = $('target')
 let lastTarget
 export function guideGate(distance, x, y) {
   const i = Math.floor(distance / flight.interval) + 1
-  const remaining = Math.ceil(Math.min(i * flight.interval, flight.finish) - distance)
+  const remaining = Math.ceil(
+    Math.min(
+      i * flight.interval,
+      infinite(race.state) ? Infinity : flight.finish,
+    ) - distance,
+  )
   let target = ''
-  if (!race.me.finish) {
-    if (i * flight.interval >= flight.finish) {
+  if (!race.view.finish) {
+    if (!infinite(race.state) && i * flight.interval >= flight.finish) {
       target = 'FINISH · ' + remaining + ' M'
     } else {
       const { wideX, smallX, rise } = gateAt(race.state.track, i)
-      target = gateCue((wideX - x) * flight.xRange, (rise - y) * flight.yRange, flight.wideRadius, '#6dfaff') +
-        remaining + ' M' +
-        gateCue((smallX - x) * flight.xRange, (-rise - y) * flight.yRange, flight.smallRadius, '#ffbc30')
+      target =
+        gateCue(
+          (wideX - x) * flight.xRange,
+          (rise - y) * flight.yRange,
+          flight.wideRadius,
+          '#6dfaff',
+        ) +
+        remaining +
+        ' M' +
+        gateCue(
+          (smallX - x) * flight.xRange,
+          (-rise - y) * flight.yRange,
+          flight.smallRadius,
+          '#ffbc30',
+        )
     }
   }
   if (target !== lastTarget) {
@@ -217,8 +281,11 @@ export function guideGate(distance, x, y) {
     lastTarget = target
   }
 }
+function validMulti() {
+  return !['survival', 'ghost'].includes(kind)
+}
 function render(s = race.state) {
-  race.chooseTrack = page === 'routes'
+  race.chooseTrack = page === 'routes' || page === 'ghostBoard'
   document.body.classList.toggle('choosing', page === 'pilots')
   const btn = (op, label, main = false) =>
     `<button data-op="${op}" class="${main ? 'primary' : ''}">${label}</button>`
@@ -231,7 +298,7 @@ function render(s = race.state) {
     list
       .map(
         (p, i) =>
-          `<div class="row ${p.id === s.id ? 'mine' : ''}"><i style="background:${colors[p.slot % 4]}"></i>${page === 'history' ? 'P' + p.slot : i + 1}<span>${page === 'history' ? tracks[p.track].name : esc(p.name)}${wait ? ' · ' + characters[p.character || 0].name : ''}${p.bot ? ' · AI' : ''}</span><strong>${wait ? (!p.online ? '掉线' : s.host === p.id && s.mode === 'private' ? '房主' : p.ready ? '已准备' : '未准备') : fmt(p.finish)}</strong></div>`,
+          `<div class="row ${p.id === s.id ? 'mine' : ''}"><i style="background:${color(p)}"></i>${page === 'history' ? 'P' + p.slot : i + 1}<span>${team(p)}${page === 'history' ? tracks[p.track].name : esc(p.name)}${wait ? ' · ' + characters[p.character || 0].name : ''}${p.bot ? ' · AI' : ''}</span><strong>${wait ? (!p.online ? '掉线' : s.host === p.id && s.mode === 'private' ? '房主' : p.ready ? '已准备' : '未准备') : page === 'survivalBoard' ? Math.floor(p.distance) + ' m' : s.kind === 'cut' || s.kind === 'survival' ? Math.floor(p.distance) + ' m' : p.team ? p.points + ' 分' : fmt(p.finish)}</strong></div>`,
       )
       .join('')
   let html = ''
@@ -241,7 +308,7 @@ function render(s = race.state) {
         title('PILOT  /  01', '飞行员登录') +
         '<input id="nick" maxlength="12" autocomplete="nickname" placeholder="输入昵称" aria-label="昵称">' +
         actions(btn('login', '进入航站　 →', true)) +
-        '<p>4 人实时穿环竞速　 /　3 圈　 /　7.2 KM</p>'
+        '<p>多人飞行 · 六种赛制 · 五条航线</p>'
       break
     case 'pilots': {
       const c = characters[race.preview]
@@ -260,6 +327,11 @@ function render(s = race.state) {
         c.detail +
         '</p>' +
         skillCard(race.preview) +
+        '<p class="ultTip">Q · ' +
+        ults[race.preview] +
+        '　' +
+        ultTips[race.preview] +
+        '</p>' +
         actions(
           btn('equip', '使用「' + c.name + '」', true),
           btn('back', '取消'),
@@ -274,27 +346,79 @@ function render(s = race.state) {
             'pilots',
             '选择角色　·　' + characters[race.character].name + '　›',
           ),
-          btn('quick', '快速匹配 · 随机赛道　→', true),
-          btn('create', '创建房间'),
+          btn('formats', '选择玩法　·　' + formats[kind][0] + '　›'),
+          ...(validMulti()
+            ? [btn('quick', '快速匹配 · 随机赛道', true)]
+            : [btn('routes', '开始' + formats[kind][0], true)]),
+          ...(validMulti() ? [btn('create', '创建房间')] : []),
           btn('joinPage', '加入房间'),
-          btn('routes', '单人练习'),
+          btn('training', '单人练习'),
           btn('board', '排行榜'),
           btn('history', '历史成绩'),
+          btn('survivalBoard', '生存榜'),
+          btn('help', '玩法指南'),
           btn('logout', '切换昵称'),
         ) +
-        '<p>WASD 或滑动转向，空格喷射，Shift 释放技能。<br>' +
+        '<p>' +
+        formats[kind][2] +
+        '<br>空格喷射 · Shift 技能 · Q 终极 · E 道具或传能<br>' +
         gateHelp +
         (s.persistent ? '' : '<br>数据库离线，成绩可能无法保存。') +
         '</p>'
       break
+    case 'help':
+      html =
+        title('PILOT MANUAL', '飞行指南') +
+        actions(back) +
+        '<div class="manual"><p><b>起步</b>　倒计时提示变绿时按住喷射。太早会过热。空格喷射，Shift 技能，Q 终极，E 道具或传能。</p>' +
+        '<p><b>分岔</b>　飞到对应颜色的入口。绿线补能并绕开机关，蓝线常规，橙线更快但有障碍。左右会轮换。</p>' +
+        '<p><b>擦边</b>　贴近光轨或从机关边缘掠过，连续三次获得加速。碰撞打断连击；贴海飞行可回能。</p>' +
+        '<p><b>终极</b>　穿环、尾流、飞行里程和擦边积累充能，每场一次。道具赛穿过紫箱随机获得道具。</p>' +
+        '<p><b>组队</b>　青红交替分队。队友尾流双倍，绯兔技能为队友回能，玄甲技能为队友加盾。</p>' +
+        '<p><b>幽灵</b>　单人练习、穿环竞速和幽灵挑战可生成赛道最佳记录。可按昵称查找好友。</p></div>'
+      break
+    case 'formats':
+      html =
+        title('RACE TYPE / 06', '选择玩法') + formatMenu(kind) + actions(back)
+      break
+    case 'ghostBoard':
+      html =
+        title('TIME TRIAL', tracks[s.track].name + ' · 选择幽灵') +
+        '<div class="findGhost"><input id="friend" placeholder="好友昵称 · 留空查看前十" maxlength="12"><button data-op="search">查找</button></div><div class="records">' +
+        '<button data-op="challenge" data-id="guide">领航员 <strong>内置轨迹</strong></button><button data-op="challenge" data-id="">我的最佳 <strong>个人</strong></button>' +
+        (s.records.length ? '' : '<p>暂无匹配的公开轨迹</p>') +
+        s.records
+          .map(
+            (row, i) =>
+              `<button data-op="challenge" data-id="${row.id}">${i + 1} · ${esc(row.name)}<strong>${fmt(row.finish)}</strong></button>`,
+          )
+          .join('') +
+        '</div>' +
+        actions(btn('routes', '返回选图'), back)
+      break
+    case 'survivalBoard':
+      html =
+        title('ENDURANCE / TOP 10', '无限生存 · 距离榜') +
+        (rows(s.records) || '<p>暂无生存纪录</p>') +
+        actions(back)
+      break
     case 'routes':
       html =
-        title('SOLO  /  03 LAPS', '练习赛道') +
+        title('SOLO / 05', kind === 'classic' ? '练习赛道' : formats[kind][0]) +
+        '<p>' +
+        formats[kind][2] +
+        '</p>' +
         trackPicker(race.practiceTrack, 'previewTrack') +
         actions(
           btn(
             'practice',
-            '开始练习 · ' + tracks[race.practiceTrack].name,
+            (kind === 'ghost'
+              ? '选择幽灵'
+              : kind === 'survival'
+                ? '开始生存'
+                : '开始练习') +
+              ' · ' +
+              tracks[race.practiceTrack].name,
             true,
           ),
           back,
@@ -312,13 +436,32 @@ function render(s = race.state) {
         host = s.host === s.id
       html =
         title(
-          quick ? 'MATCHING' : 'PRIVATE  /  ' + s.riders.length + ' OF 4',
+          formats[s.kind][0] +
+            ' / ' +
+            s.riders.length +
+            ' OF ' +
+            (s.kind === 'cut' ? 8 : 4),
           quick
             ? '匹配中 · ' + Math.ceil(s.ms / 1000) + ' 秒'
             : '房间号　' + s.room,
         ) +
         (host && !quick ? trackPicker(s.track, 'track') : trackLabel(s.track)) +
+        '<div class="' +
+        (s.kind === 'cut' ? 'rosterGrid' : '') +
+        '">' +
         rows(s.riders, true) +
+        '</div>' +
+        (host && !quick && s.kind === 'teams' && s.riders.length > 1
+          ? '<div class="pair"><span>我的搭档</span>' +
+            s.riders
+              .filter((x) => x.id !== s.id)
+              .map(
+                (x) =>
+                  `<button data-op="mate" data-id="${x.id}" aria-pressed="${x.team === 1}">${esc(x.name)}</button>`,
+              )
+              .join('') +
+            '<button data-op="mate" data-id="">自动</button></div>'
+          : '') +
         actions(
           quick
             ? ''
@@ -330,18 +473,26 @@ function render(s = race.state) {
         '<p>' +
         (quick
           ? '满员立即出发，10 秒后 AI 补位。'
-          : '房主可选赛道，换图后需重新准备。空位由 AI 补齐。') +
+          : '换图或更换搭档后需重新准备。空位由 AI 补齐。') +
         '</p>'
       break
     }
     case 'result':
       html =
         title(
-          'FINISH  /  03',
-          s.mode === 'practice' ? '练习完成' : '竞赛结算',
+          formats[s.kind][0] + ' / FINISH',
+          s.verdict
+            ? esc(s.verdict)
+            : s.mode === 'practice'
+              ? '练习完成'
+              : '竞赛结算',
         ) +
         trackLabel(s.track) +
+        '<div class="' +
+        (s.kind === 'cut' ? 'rosterGrid' : '') +
+        '">' +
         rows(s.riders) +
+        '</div>' +
         actions(btn('again', '再来一局', true), leave) +
         (s.persistent ? '' : '<p>数据库离线，成绩可能无法保存。</p>')
       break
@@ -363,6 +514,38 @@ screen.onclick = (e) => {
   const button = e.target.closest('button')
   const op = button?.dataset.op
   if (!op) return
+  if (op === 'mate') return send('mate', { rival: button.dataset.id })
+  if (op === 'formats' || op === 'help') {
+    page = op
+    render()
+    return
+  }
+  if (op === 'format') {
+    kind = button.dataset.key
+    page = 'lobby'
+    render()
+    return
+  }
+  if (op === 'training') {
+    kind = 'classic'
+    page = 'routes'
+    render()
+    return
+  }
+  if (op === 'create' || op === 'quick') return send(op, { kind })
+  if (op === 'search') {
+    send('ghostBoard', {
+      track: race.practiceTrack,
+      name: $('friend').value.trim(),
+    })
+    return
+  }
+  if (op === 'challenge')
+    return send('practice', {
+      kind: 'ghost',
+      track: race.practiceTrack,
+      rival: button.dataset.id,
+    })
   if (op === 'routes' || op === 'previewTrack') {
     if (op === 'previewTrack') race.practiceTrack = Number(button.dataset.index)
     page = 'routes'
@@ -371,7 +554,16 @@ screen.onclick = (e) => {
   }
   if (op === 'track')
     return send('track', { track: Number(button.dataset.index) })
-  if (op === 'practice') return send('practice', { track: race.practiceTrack })
+  if (op === 'practice') {
+    if (kind === 'ghost') {
+      page = 'ghostBoard'
+      render({ track: race.practiceTrack, records: [] })
+      if (race.state.persistent)
+        send('ghostBoard', { track: race.practiceTrack })
+      return
+    }
+    return send('practice', { track: race.practiceTrack, kind })
+  }
   if (op === 'pilots' || op === 'look') {
     if (op === 'pilots') race.angle = 2.62
     race.preview =
@@ -399,6 +591,7 @@ screen.onclick = (e) => {
     ws.close()
     render()
   } else if (op === 'joinPage' || op === 'back') {
+    if (page === 'ghostBoard') send('leave')
     race.preview = null
     pending = null
     page = op === 'back' ? 'lobby' : 'join'

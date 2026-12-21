@@ -1,0 +1,259 @@
+.manual b {
+  color: #6afaff;
+}
+.formats {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 7px;
+}
+#panel .formats button {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 2px 9px;
+  padding: 10px;
+  margin: 0;
+  text-align: left;
+  justify-items: start;
+  background: #0a1532e6;
+  font-size: 14px;
+}
+.formats button b {
+  font: 700 19px raj;
+  grid-row: 1/3;
+  color: #7e97bd;
+}
+#panel .formats small {
+  font-size: 11px;
+  letter-spacing: 0.03em;
+  color: #adc1e3;
+}
+#panel .formats button[aria-pressed='true'],
+#panel .formats button:hover {
+  background: #123757f0;
+  color: #80fffa;
+  border-color: #71f9ff;
+}
+#panel .formats button[aria-pressed='true'] b {
+  color: #6efaff;
+}
+#panel [data-op='formats'] {
+  grid-column: 1/-1;
+  border-color: #9662fa;
+  color: #ebbfff;
+  background: #301a54d9;
+}
+.findGhost {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+#panel .findGhost input {
+  margin: 4px 0;
+  min-width: 0;
+  font-size: 13px;
+}
+#panel .findGhost button {
+  white-space: nowrap;
+}
+@media (max-height: 430px) {
+  #panel:has([data-op='formats']) h2 {
+    display: none;
+  }
+  #panel:has([data-op='formats']) p {
+    font-size: 10px;
+    line-height: 1.3;
+  }
+  #panel:has([data-op='formats']) .actions {
+    gap: 4px;
+  }
+  #panel:has([data-op='formats']) button {
+    padding: 6px;
+  }
+}
+#panel .records button {
+  width: 100%;
+  margin: 4px 0;
+  display: flex;
+  justify-content: space-between;
+  font-size: 13px;
+}
+#panel .records button:hover {
+  color: #6efaff;
+}
+#panel .records strong {
+  color: #66fffe;
+}
+#panel .rosterGrid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2px;
+}
+#panel .rosterGrid .row {
+  font-size: 12px;
+  gap: 4px;
+  padding: 6px 3px;
+  min-width: 0;
+}
+.rosterGrid .row i {
+  flex-shrink: 0;
+}
+#formatInfo,
+#alert {
+  position: absolute;
+  white-space: pre-line;
+  pointer-events: none;
+  font: bold 14px/1.6 sans-serif;
+  text-shadow: 0 2px 6px #000;
+}
+#formatInfo {
+  top: calc(var(--vert) + 80px);
+  left: var(--edge);
+  color: #b7f8ff;
+}
+#formatInfo.urgent {
+  color: #ff557d;
+}
+#alert {
+  top: calc(var(--vert) + 53px);
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  background: #05092599;
+  border-radius: 4px;
+  padding: 3px 10px;
+}
+#alert:empty {
+  display: none;
+}
+#action,
+#ultimate {
+  bottom: calc(var(--vert) + 18px);
+  position: absolute;
+  pointer-events: auto;
+  touch-action: none;
+  background: #0a112bee;
+  border: 1px solid #8eefff96;
+  min-height: 45px;
+  font:
+    bold 13px raj,
+    sans-serif;
+  white-space: nowrap;
+  padding: 8px;
+  color: white;
+  margin: 0;
+}
+#ultimate {
+  left: calc(50% + 64px);
+  background:
+    linear-gradient(90deg, #853acfaa var(--pct), #080f2988 var(--pct)), #10132d;
+  gap: 3px;
+  border-color: #d39bff;
+}
+#ultimate b {
+  font: 700 18px raj;
+  color: #f0cdff;
+}
+#action {
+  right: calc(50% + 64px);
+}
+#raceHud .primed {
+  box-shadow: 0 0 18px #5bf8ff6b;
+  border-color: #80fffe;
+  color: #70fffa;
+}
+.flying.damaged #raceHud {
+  box-shadow: inset 0 0 64px #ff284280;
+}
+.flying.charged #raceHud {
+  box-shadow: inset 0 0 48px #c559ff66;
+}
+.spectator #skill,
+.spectator #boost,
+.spectator #abilityStatus {
+  display: none !important;
+}
+@media (pointer: coarse) {
+  #action {
+    right: calc(50% + 82px);
+  }
+  #ultimate {
+    left: calc(50% + 92px);
+  }
+}
+@media (max-height: 510px) {
+  #panel:has(.formats, .records, .rosterGrid) header {
+    display: none;
+  }
+  #panel:has(.formats) h2 {
+    display: none;
+  }
+  #panel .formats button {
+    padding: 5px;
+    font-size: 12px;
+  }
+  #panel:has(.formats) p {
+    line-height: 1.3;
+    margin: 5px 0;
+  }
+  #formatInfo,
+  #alert {
+    font-size: 11px;
+  }
+  #formatInfo {
+    top: 83px;
+    max-width: 24vw;
+  }
+  #alert {
+    top: 52px;
+  }
+  #effect {
+    top: 24%;
+  }
+  #action,
+  #ultimate {
+    font-size: 11px;
+    padding: 5px;
+    bottom: calc(var(--vert) + 16px);
+  }
+  #ultimate b {
+    font-size: 14px;
+  }
+}
+@media (max-width: 660px) {
+  #action,
+  #ultimate {
+    bottom: 111px;
+  }
+  #formatInfo {
+    max-width: 30vw;
+    font-size: 11px;
+  }
+  #alert {
+    top: 136px;
+    font-size: 11px;
+  }
+  .flying #effect {
+    top: 31%;
+  }
+}
+.pair {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin-top: 7px;
+  font-size: 12px;
+}
+#panel .pair button {
+  padding: 6px;
+  font-size: 12px;
+  max-width: 110px;
+  white-space: nowrap;
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#panel .pair button[aria-pressed='true'] {
+  background: #174556;
+  color: #6cffff;
+}

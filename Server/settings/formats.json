@@ -1,0 +1,16 @@
+{
+  "CutSeconds": 20,
+  "Shields": 3,
+  "LaunchMin": 0.3,
+  "LaunchMax": 0.6,
+  "LaunchBonus": 38,
+  "LaunchSeconds": 1.27,
+  "GrazeMeters": 2,
+  "GrazeEnergy": 0.35,
+  "SafeFactor": 0.94,
+  "FastFactor": 1.14,
+  "SafeEnergy": 0.75,
+  "SurvivalAcceleration": 1.15,
+  "SurvivalExtraCap": 92,
+  "UltimateSeconds": [3, 1.1, 5, 3.5, 1.5]
+}

@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-func init() { rules = loadRules(); loadTracks() }
+func init() { rules = loadRules(); loadTracks(); loadFormats() }
 
 func solo(id uint32) (*room, *player) {
 	p := &player{Rider: &pb.Rider{Id: "a", Character: id, Online: true}, sid: 1}
